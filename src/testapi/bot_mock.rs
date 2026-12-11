@@ -183,6 +183,15 @@ pub async fn intercept_bot_request(
         }
     }
 
+    if method == "answerGuestQuery" {
+        return Json(serde_json::json!({
+            "ok": true,
+            "result": {
+                "inline_message_id": "test_guest_inline_msg_1"
+            }
+        }));
+    }
+
     Json(serde_json::json!({
         "ok": true,
         "result": {

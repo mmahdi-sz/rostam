@@ -22,6 +22,10 @@ pub async fn handle_update(
     let sender = match &content {
         UpdateContent::Message(message) => message.from.as_deref(),
         UpdateContent::CallbackQuery(query) => Some(&query.from),
+        UpdateContent::GuestMessage(message) => message
+            .guest_bot_caller_user
+            .as_deref()
+            .or(message.from.as_deref()),
         _ => None,
     };
     let mut scoped = state.clone();
@@ -47,6 +51,12 @@ async fn handle_scoped_update(
                     Some(c.from.id as i64)
                 }
             }
+            UpdateContent::GuestMessage(m) => m
+                .guest_bot_caller_user
+                .as_ref()
+                .or(m.from.as_ref())
+                .filter(|u| !u.is_bot)
+                .map(|u| u.id as i64),
             _ => None,
         };
         if sender.is_some() && sender != admin {
@@ -59,6 +69,65 @@ async fn handle_scoped_update(
     if let UpdateContent::ChatMember(cm) = &content {
         crate::force_join::on_chat_member_update(&cm.chat, &cm.new_chat_member).await;
         return Ok(());
+    }
+
+    // Guest Mode (Bot API 10.0): bot is not a member of the chat, so DM-only
+    // language picker / force-join gates cannot sendMessage here; reply directly
+    // via answerGuestQuery in the caller's language scope.
+    if let UpdateContent::GuestMessage(message) = content {
+        let caller = message
+            .guest_bot_caller_user
+            .as_deref()
+            .or(message.from.as_deref());
+        if caller.map_or(false, |u| u.is_bot) {
+            return Ok(());
+        }
+        let lang = if let Some(u) = caller {
+            if state.database.is_some() {
+                stats::get_user_language(u.id as i64)
+                    .await
+                    .unwrap_or_else(|| "fa".to_string())
+            } else {
+                "fa".to_string()
+            }
+        } else {
+            "fa".to_string()
+        };
+        let api = state.api.clone();
+        let database = state.database.clone();
+        return LANG
+            .scope(lang, async move {
+                crate::stt::guest::handle_guest_message(api, *message, database).await
+            })
+            .await
+            .map_err(Into::into);
+    }
+
+    // Inline cancel callback for Guest Mode ASR must work even for first-time guest users
+    // who haven't picked a language in DM yet.
+    if let UpdateContent::CallbackQuery(ref cq) = content {
+        if cq
+            .data
+            .as_deref()
+            .is_some_and(|d| d.starts_with(crate::stt::guest::CB_GUEST_JOB_CANCEL_PREFIX))
+        {
+            if !cq.from.is_bot {
+                let lang = if state.database.is_some() {
+                    stats::get_user_language(cq.from.id as i64)
+                        .await
+                        .unwrap_or_else(|| "fa".to_string())
+                } else {
+                    "fa".to_string()
+                };
+                let api = state.api.clone();
+                let cq_clone = (**cq).clone();
+                LANG.scope(lang, async move {
+                    crate::stt::guest::handle_guest_cancel_callback(&api, &cq_clone).await;
+                })
+                .await;
+            }
+            return Ok(());
+        }
     }
 
     let sender = match &content {

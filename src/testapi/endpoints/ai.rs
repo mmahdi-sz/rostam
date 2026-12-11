@@ -337,3 +337,103 @@ pub async fn test_stt_ready(Json(req): Json<SttReadyReq>) -> Json<SttReadyResp> 
         premium_emoji_count,
     })
 }
+
+// ── Guest Mode ASR (Pardis Studio / shenava) ─────────────────────────────────
+
+#[derive(Deserialize)]
+pub struct GuestAsrReq {
+    pub user_id: Option<i64>,
+    pub text: Option<String>,
+    pub has_voice: Option<bool>,
+    pub lang: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct GuestAsrResp {
+    pub ok: bool,
+    pub pardis_url: String,
+    pub pardis_model: String,
+    pub free_quota_secs: i64,
+    pub outgoing: Vec<serde_json::Value>,
+    pub traces: Vec<serde_json::Value>,
+}
+
+pub async fn test_guest_asr(Json(req): Json<GuestAsrReq>) -> Json<GuestAsrResp> {
+    use frankenstein::client_reqwest::Bot;
+    use frankenstein::types::{Chat, ChatType, Message, User, Voice};
+
+    let port = std::env::var("TESTAPI_PORT").unwrap_or_else(|_| "14379".to_string());
+    let api = Bot::new_url(format!("http://127.0.0.1:{port}/bot"));
+    let user_id = req.user_id.unwrap_or(555_123_456);
+    let lang = req.lang.unwrap_or_else(|| "fa".to_string());
+    let has_voice = req.has_voice.unwrap_or(true);
+
+    let caller = User::builder()
+        .id(user_id as u64)
+        .is_bot(false)
+        .first_name("GuestTester")
+        .build();
+    let chat = Chat::builder().id(-100123456).type_field(ChatType::Supergroup).build();
+
+    let reply_opt = if has_voice {
+        let voice = Voice::builder()
+            .file_id("AwACAgTestVoice123")
+            .file_unique_id("AgADTestVoice123")
+            .duration(12u32)
+            .build();
+        Some(
+            Message::builder()
+                .message_id(41)
+                .date(1_700_000_000)
+                .chat(chat.clone())
+                .voice(voice)
+                .build(),
+        )
+    } else {
+        None
+    };
+
+    let msg = Message::builder()
+        .message_id(42)
+        .date(1_700_000_000)
+        .chat(chat)
+        .guest_query_id("gq_test_123".to_string())
+        .guest_bot_caller_user(caller)
+        .text(req.text.unwrap_or_else(|| "@rostam_test_bot".to_string()))
+        .maybe_reply_to_message(reply_opt)
+        .build();
+
+    crate::testapi::state::CAPTURED_PAYLOADS
+        .lock()
+        .unwrap()
+        .clear();
+    let traces_arc = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+
+    let res = crate::i18n::LANG
+        .scope(lang, async {
+            crate::log::CAPTURED_TRACES
+                .scope(traces_arc.clone(), async {
+                    crate::stt::guest::handle_guest_message(api, msg, None).await
+                })
+                .await
+        })
+        .await;
+
+    // Cancel spawned background task immediately so test does not linger.
+    crate::stt::guest::cancel_guest_job(user_id);
+
+    let outgoing = crate::testapi::state::CAPTURED_PAYLOADS
+        .lock()
+        .unwrap()
+        .clone();
+    let traces = traces_arc.lock().unwrap().clone();
+
+    Json(GuestAsrResp {
+        ok: res.is_ok(),
+        pardis_url: crate::config::pardis_studio_url(),
+        pardis_model: crate::config::pardis_studio_model(),
+        free_quota_secs: crate::config::guest_asr_free_secs(),
+        outgoing,
+        traces,
+    })
+}

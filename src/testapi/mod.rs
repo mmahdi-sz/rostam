@@ -92,6 +92,7 @@ pub async fn run() -> anyhow::Result<()> {
         .route("/test/tts/generate", post(endpoints::ai::test_tts_generate))
         .route("/test/tts/ux", post(endpoints::ai::test_tts_ux))
         .route("/test/stt/ready", post(endpoints::ai::test_stt_ready))
+        .route("/test/guest/asr", post(endpoints::ai::test_guest_asr))
         .route(
             "/test/deoldify/colorized",
             post(endpoints::ai::test_deoldify_colorize),
@@ -194,6 +195,7 @@ pub async fn run() -> anyhow::Result<()> {
             "/test/fj/admin/toggle_mode",
             post(endpoints::force_join::test_fj_admin_toggle_mode),
         )
+        .route("/test/cdn/check", post(endpoints::cdn::test_cdn_check))
         // Catch-all for outgoing frankenstein calls
         .route(
             "/bot{token}/{method}",

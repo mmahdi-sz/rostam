@@ -71,6 +71,7 @@ pub async fn run() -> anyhow::Result<()> {
         let db = init_database(&mut cookie_pool, &database_url).await?;
         init_emoji_cache(&db).await;
         spawn_redeem_sweeper(db.clone());
+        crate::cdn::spawn_expiry_sweeper(db.clone());
         Some(db)
     } else {
         println!("DATABASE_URL is not set; cookie pool state is in-memory only.");
@@ -175,6 +176,7 @@ pub async fn run() -> anyhow::Result<()> {
             AllowedUpdate::Message,
             AllowedUpdate::CallbackQuery,
             AllowedUpdate::ChatMember,
+            AllowedUpdate::GuestMessage,
         ])
         .build();
 

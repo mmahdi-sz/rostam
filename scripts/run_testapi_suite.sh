@@ -1157,3 +1157,103 @@ for scenario in m4a mp3 single invalid oversized upload_failed; do
         exit 1
     fi
 done
+
+echo ""
+echo "=== Running CDN Link Tests ==="
+
+echo "Testing /test/cdn/check (menu)"
+RES_CDN_MENU=$(curl --fail -s -X POST "$BASE_URL/test/cdn/check" -H "Content-Type: application/json" -d '{"scenario":"menu"}')
+if [ "$(echo "$RES_CDN_MENU" | jq -r '.ok')" != "true" ] || [ "$(echo "$RES_CDN_MENU" | jq -r '.has_cdn_button')" != "true" ]; then
+    echo "Fail: cdn menu missing button: $RES_CDN_MENU"; exit 1
+fi
+
+echo "Testing /test/cdn/check (enter)"
+RES_CDN_ENTER=$(curl --fail -s -X POST "$BASE_URL/test/cdn/check" -H "Content-Type: application/json" -d '{"scenario":"enter"}')
+if [ "$(echo "$RES_CDN_ENTER" | jq -r '.extra.awaiting_cdn_file')" != "true" ]; then
+    echo "Fail: cdn enter did not arm flow: $RES_CDN_ENTER"; exit 1
+fi
+if [ "$(echo "$RES_CDN_ENTER" | jq -r '.inline_keyboard[0][0].callback_data')" != "cdn:cancel" ]; then
+    echo "Fail: cdn enter cancel button mismatch: $RES_CDN_ENTER"; exit 1
+fi
+
+echo "Testing /test/cdn/check (non_media)"
+RES_CDN_NM=$(curl --fail -s -X POST "$BASE_URL/test/cdn/check" -H "Content-Type: application/json" -d '{"scenario":"non_media"}')
+if [ "$(echo "$RES_CDN_NM" | jq -r '.extra.still_awaiting_file')" != "true" ]; then
+    echo "Fail: cdn non_media should stay armed: $RES_CDN_NM"; exit 1
+fi
+
+for blocked_rank in dalavar sepahbod sohrab; do
+    echo "Testing /test/cdn/check (paywall rank=$blocked_rank)"
+    RES_CDN_PW=$(curl --fail -s -X POST "$BASE_URL/test/cdn/check" -H "Content-Type: application/json" -d "{\"scenario\":\"paywall\",\"rank\":\"$blocked_rank\"}")
+    if [ "$(echo "$RES_CDN_PW" | jq -r '.extra.flow_cleared')" != "true" ]; then
+        echo "Fail: cdn paywall did not clear flow ($blocked_rank): $RES_CDN_PW"; exit 1
+    fi
+    if ! echo "$RES_CDN_PW" | jq -e '.stats_events | map(select(.action == "paywall" and .feature == "cdn")) | length > 0' >/dev/null; then
+        echo "Fail: cdn paywall missing stats event ($blocked_rank): $RES_CDN_PW"; exit 1
+    fi
+    if ! echo "$RES_CDN_PW" | jq -e '.warning_message.rendered_text | contains("اسفندیار")' >/dev/null; then
+        echo "Fail: cdn paywall did not name Esfandyar ($blocked_rank): $RES_CDN_PW"; exit 1
+    fi
+done
+
+echo "Testing /test/cdn/check (quota_exhausted)"
+RES_CDN_Q=$(curl --fail -s -X POST "$BASE_URL/test/cdn/check" -H "Content-Type: application/json" -d '{"scenario":"quota_exhausted","rank":"esfandyar"}')
+if ! echo "$RES_CDN_Q" | jq -e '.stats_events | map(select(.action == "quota" and .feature == "cdn")) | length > 0' >/dev/null; then
+    echo "Fail: cdn quota_exhausted missing stats event: $RES_CDN_Q"; exit 1
+fi
+
+echo "Testing /test/cdn/check (success esfandyar 6h)"
+RES_CDN_ES=$(curl --fail -s -X POST "$BASE_URL/test/cdn/check" -H "Content-Type: application/json" -d '{"scenario":"success","rank":"esfandyar","filename":"my clip (1).mp4","size_bytes":1048576}')
+if [ "$(echo "$RES_CDN_ES" | jq -r '.ok')" != "true" ] || [ "$(echo "$RES_CDN_ES" | jq -r '.ttl_secs')" != "21600" ]; then
+    echo "Fail: cdn esfandyar ttl mismatch: $RES_CDN_ES"; exit 1
+fi
+if [[ ! "$(echo "$RES_CDN_ES" | jq -r '.cdn_url')" == "https://cdn.bluecraft.ir/f/"*"/my_clip_1.mp4" ]]; then
+    echo "Fail: cdn esfandyar url mismatch: $RES_CDN_ES"; exit 1
+fi
+
+echo "Testing /test/cdn/check (success rostam 24h)"
+RES_CDN_ROS=$(curl --fail -s -X POST "$BASE_URL/test/cdn/check" -H "Content-Type: application/json" -d '{"scenario":"success","rank":"rostam","filename":"backup.tar.gz","size_bytes":2097152}')
+if [ "$(echo "$RES_CDN_ROS" | jq -r '.ok')" != "true" ] || [ "$(echo "$RES_CDN_ROS" | jq -r '.ttl_secs')" != "86400" ]; then
+    echo "Fail: cdn rostam ttl mismatch: $RES_CDN_ROS"; exit 1
+fi
+if [ "$(echo "$RES_CDN_ROS" | jq -r '.inline_keyboard[0][0].url')" != "$(echo "$RES_CDN_ROS" | jq -r '.cdn_url')" ]; then
+    echo "Fail: cdn open link button url mismatch: $RES_CDN_ROS"; exit 1
+fi
+
+echo "✅ CDN link tests passed!"
+
+echo ""
+echo "=== Running Guest Mode ASR Tests ==="
+
+echo "Testing /test/guest/asr (no reply audio -> hint)"
+RES_GASR_HINT=$(curl --fail -s -X POST "$BASE_URL/test/guest/asr" \
+    -H "Content-Type: application/json" \
+    -d '{"user_id": 555123456, "text": "@rostam_test_bot", "has_voice": false, "lang": "fa"}')
+if [ "$(echo "$RES_GASR_HINT" | jq -r '.ok')" != "true" ]; then
+    echo "Fail: guest asr hint not ok: $RES_GASR_HINT"; exit 1
+fi
+if [ "$(echo "$RES_GASR_HINT" | jq -r '.outgoing[0]._method')" != "answerGuestQuery" ]; then
+    echo "Fail: guest asr hint did not call answerGuestQuery: $RES_GASR_HINT"; exit 1
+fi
+if ! echo "$RES_GASR_HINT" | jq -e '.traces | map(select(.event == "no_reply_audio")) | length > 0' >/dev/null; then
+    echo "Fail: guest asr hint missing no_reply_audio trace: $RES_GASR_HINT"; exit 1
+fi
+
+echo "Testing /test/guest/asr (reply voice -> answerGuestQuery + cancel keyboard)"
+RES_GASR_OK=$(curl --fail -s -X POST "$BASE_URL/test/guest/asr" \
+    -H "Content-Type: application/json" \
+    -d '{"user_id": 555123457, "text": "@rostam_test_bot", "has_voice": true, "lang": "fa"}')
+if [ "$(echo "$RES_GASR_OK" | jq -r '.ok')" != "true" ] || [ "$(echo "$RES_GASR_OK" | jq -r '.free_quota_secs')" != "10800" ]; then
+    echo "Fail: guest asr ok/quota mismatch: $RES_GASR_OK"; exit 1
+fi
+if [ "$(echo "$RES_GASR_OK" | jq -r '.outgoing[0]._method')" != "answerGuestQuery" ]; then
+    echo "Fail: guest asr did not call answerGuestQuery: $RES_GASR_OK"; exit 1
+fi
+if ! echo "$RES_GASR_OK" | jq -e '.outgoing[0].result.reply_markup.inline_keyboard[0][0].callback_data | startswith("guest:jobcancel:")' >/dev/null; then
+    echo "Fail: guest asr missing cancel keyboard: $RES_GASR_OK"; exit 1
+fi
+if ! echo "$RES_GASR_OK" | jq -e '.traces | map(select(.event == "actor")) | length > 0' >/dev/null; then
+    echo "Fail: guest asr missing actor trace: $RES_GASR_OK"; exit 1
+fi
+
+echo "✅ Guest Mode ASR tests passed!"

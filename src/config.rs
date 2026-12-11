@@ -178,6 +178,28 @@ pub fn surge_token() -> Option<String> {
     config_value("SURGE_TOKEN")
 }
 
+/// Root directory where temporary CDN link files are stored for Nginx serving.
+pub fn cdn_storage_dir() -> String {
+    config_value("CDN_STORAGE_DIR").unwrap_or_else(|| "/srv/http/ros-cdn".to_string())
+}
+
+/// Public base URL used for generated CDN download links.
+pub fn cdn_base_url() -> String {
+    config_value("CDN_BASE_URL")
+        .unwrap_or_else(|| "https://cdn.bluecraft.ir".to_string())
+        .trim_end_matches('/')
+        .to_string()
+}
+
+/// Max accepted file size for CDN link generation. Default 4GB (Telegram local Bot API ceiling).
+pub fn cdn_max_file_bytes() -> u64 {
+    config_value("CDN_MAX_FILE_MB")
+        .and_then(|v| v.parse::<u64>().ok())
+        .unwrap_or(4096)
+        * 1024
+        * 1024
+}
+
 /// Root directory containing Firefox profiles used for cookie discovery
 /// (`~/.mozilla/firefox` equivalent). Falls back to `$HOME/.mozilla/firefox`
 /// when unset; if `$HOME` is also unset, cookie discovery finds no profiles.
@@ -236,6 +258,38 @@ pub fn cookie_refresh_display() -> String {
 /// omitted from the child's env) when not configured.
 pub fn cookie_refresh_xdg_runtime_dir() -> Option<String> {
     config_value("COOKIE_REFRESH_XDG_RUNTIME_DIR")
+}
+
+/// Base URL of the local Pardis Studio server. Default: `http://127.0.0.1:11435`.
+pub fn pardis_studio_url() -> String {
+    config_value("PARDIS_STUDIO_URL")
+        .unwrap_or_else(|| "http://127.0.0.1:11435".to_string())
+        .trim_end_matches('/')
+        .to_string()
+}
+
+/// Model ID used on Pardis Studio for ASR. Default: `shenava`.
+pub fn pardis_studio_model() -> String {
+    config_value("PARDIS_STUDIO_MODEL").unwrap_or_else(|| "shenava".to_string())
+}
+
+/// Request timeout in seconds for Pardis Studio transcription calls. Default: 300s.
+pub fn pardis_studio_timeout_secs() -> u64 {
+    config_value("PARDIS_STUDIO_TIMEOUT_SECS")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(300)
+}
+
+/// Keep-alive duration forwarded to Pardis Studio. Default: `5m`.
+pub fn pardis_studio_keep_alive() -> String {
+    config_value("PARDIS_STUDIO_KEEP_ALIVE").unwrap_or_else(|| "5m".to_string())
+}
+
+/// Free quota per user for Guest Mode ASR in seconds. Default: 10800 (3 hours).
+pub fn guest_asr_free_secs() -> i64 {
+    config_value("GUEST_ASR_FREE_SECS")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(3 * 3600)
 }
 
 pub fn config_value(key: &str) -> Option<String> {

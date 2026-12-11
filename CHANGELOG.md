@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)  
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## [2.9.0] - 2026-12-11
+
+### Added
+- Support Telegram Bot API 10.0 Guest Mode (`guest_message` + `answerGuestQuery`) for Persian voice/audio transcription via local Pardis Studio (`shenava`, `verbose_json` with timestamps).
+- Add configurable Pardis Studio environment variables (`PARDIS_STUDIO_URL`, `PARDIS_STUDIO_MODEL`, `PARDIS_STUDIO_TIMEOUT_SECS`, `PARDIS_STUDIO_KEEP_ALIVE`, `GUEST_ASR_FREE_SECS`) with a 3-hour free test quota per user, live progress updates, and inline cancel support.
+- Add `/test/guest/asr` TestAPI endpoint covering both valid voice-reply and missing-audio hint paths.
+
 ## [2.8.0] - 2026-11-27
 
 ### Added

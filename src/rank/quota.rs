@@ -24,6 +24,7 @@ pub enum QuotaKind {
     CompressCpuDaily,
     CompressCpuMonthly,
     PkgConvertDaily,
+    GuestAsrFree,
 }
 
 impl QuotaKind {
@@ -49,6 +50,7 @@ impl QuotaKind {
             Self::CompressCpuDaily => "compress_cpu_daily",
             Self::CompressCpuMonthly => "compress_cpu_monthly",
             Self::PkgConvertDaily => "pkg_convert_daily",
+            Self::GuestAsrFree => "guest_asr_free",
         }
     }
 }
