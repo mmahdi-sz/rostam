@@ -437,3 +437,133 @@ pub async fn test_guest_asr(Json(req): Json<GuestAsrReq>) -> Json<GuestAsrResp> 
         traces,
     })
 }
+
+// ── Telegram Business ASR (auto incoming + owner reply) ──────────────────────
+
+#[derive(Deserialize)]
+pub struct BusinessAsrReq {
+    /// "auto_voice", "auto_video_note", "owner_reply", or "plain_text"
+    pub mode: Option<String>,
+    pub lang: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct BusinessAsrResp {
+    pub ok: bool,
+    pub mode: String,
+    pub outgoing: Vec<serde_json::Value>,
+    pub traces: Vec<serde_json::Value>,
+}
+
+pub async fn test_business_asr(Json(req): Json<BusinessAsrReq>) -> Json<BusinessAsrResp> {
+    use frankenstein::client_reqwest::Bot;
+    use frankenstein::types::{Chat, ChatType, Message, User, VideoNote, Voice};
+
+    let port = std::env::var("TESTAPI_PORT").unwrap_or_else(|_| "14379".to_string());
+    let api = Bot::new_url(format!("http://127.0.0.1:{port}/bot"));
+    let mode = req.mode.unwrap_or_else(|| "auto_voice".to_string());
+    let lang = req.lang.unwrap_or_else(|| "fa".to_string());
+
+    let owner = User::builder()
+        .id(777_000_111u64)
+        .is_bot(false)
+        .first_name("BizOwner")
+        .build();
+    let other = User::builder()
+        .id(888_000_222u64)
+        .is_bot(false)
+        .first_name("Stranger")
+        .build();
+    let chat = Chat::builder()
+        .id(888_000_222i64)
+        .type_field(ChatType::Private)
+        .build();
+
+    let voice = Voice::builder()
+        .file_id("AwACAgBizVoice123")
+        .file_unique_id("AgADBizVoice123")
+        .duration(8u32)
+        .build();
+    let video_note = VideoNote::builder()
+        .file_id("DQACAgBizVNote123")
+        .file_unique_id("AgADBizVNote123")
+        .length(384u32)
+        .duration(10u32)
+        .build();
+
+    let msg = match mode.as_str() {
+        "auto_video_note" => Message::builder()
+            .message_id(101)
+            .date(1_700_000_000)
+            .chat(chat)
+            .from(other)
+            .business_connection_id("bc_test_1".to_string())
+            .video_note(video_note)
+            .build(),
+        "owner_reply" => {
+            let orig = Message::builder()
+                .message_id(100)
+                .date(1_700_000_000)
+                .chat(chat.clone())
+                .from(other)
+                .voice(voice)
+                .build();
+            Message::builder()
+                .message_id(102)
+                .date(1_700_000_001)
+                .chat(chat)
+                .from(owner)
+                .business_connection_id("bc_test_1".to_string())
+                .text(".".to_string())
+                .reply_to_message(orig)
+                .build()
+        }
+        "plain_text" => Message::builder()
+            .message_id(103)
+            .date(1_700_000_000)
+            .chat(chat)
+            .from(other)
+            .business_connection_id("bc_test_1".to_string())
+            .text("سلام".to_string())
+            .build(),
+        _ => Message::builder()
+            .message_id(100)
+            .date(1_700_000_000)
+            .chat(chat)
+            .from(other)
+            .business_connection_id("bc_test_1".to_string())
+            .voice(voice)
+            .build(),
+    };
+
+    crate::testapi::state::CAPTURED_PAYLOADS
+        .lock()
+        .unwrap()
+        .clear();
+    let traces_arc = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+
+    let res = crate::i18n::LANG
+        .scope(lang, async {
+            crate::log::CAPTURED_TRACES
+                .scope(traces_arc.clone(), async {
+                    crate::stt::business::handle_business_message(api, msg, None).await
+                })
+                .await
+        })
+        .await;
+
+    crate::stt::business::cancel_business_job(777_000_111);
+
+    let outgoing = crate::testapi::state::CAPTURED_PAYLOADS
+        .lock()
+        .unwrap()
+        .clone();
+    let traces = traces_arc.lock().unwrap().clone();
+
+    Json(BusinessAsrResp {
+        ok: res.is_ok(),
+        mode,
+        outgoing,
+        traces,
+    })
+}

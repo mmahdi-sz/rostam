@@ -1257,3 +1257,38 @@ if ! echo "$RES_GASR_OK" | jq -e '.traces | map(select(.event == "actor")) | len
 fi
 
 echo "✅ Guest Mode ASR tests passed!"
+
+echo ""
+echo "=== Running Telegram Business ASR Tests ==="
+
+echo "Testing /test/business/asr (auto_voice)"
+RES_BASR_V=$(curl --fail -s -X POST "$BASE_URL/test/business/asr" \
+    -H "Content-Type: application/json" \
+    -d '{"mode": "auto_voice", "lang": "fa"}')
+if [ "$(echo "$RES_BASR_V" | jq -r '.ok')" != "true" ]; then
+    echo "Fail: business asr auto_voice not ok: $RES_BASR_V"; exit 1
+fi
+if ! echo "$RES_BASR_V" | jq -e '.outgoing | map(select(._method == "sendMessage" and .business_connection_id == "bc_test_1")) | length > 0' >/dev/null; then
+    echo "Fail: business asr auto_voice did not send business message: $RES_BASR_V"; exit 1
+fi
+
+echo "Testing /test/business/asr (owner_reply)"
+RES_BASR_R=$(curl --fail -s -X POST "$BASE_URL/test/business/asr" \
+    -H "Content-Type: application/json" \
+    -d '{"mode": "owner_reply", "lang": "fa"}')
+if [ "$(echo "$RES_BASR_R" | jq -r '.ok')" != "true" ]; then
+    echo "Fail: business asr owner_reply not ok: $RES_BASR_R"; exit 1
+fi
+if ! echo "$RES_BASR_R" | jq -e '.outgoing | map(select(._method == "sendMessage" and .reply_parameters.message_id == 100)) | length > 0' >/dev/null; then
+    echo "Fail: business asr owner_reply did not reply to original voice: $RES_BASR_R"; exit 1
+fi
+
+echo "Testing /test/business/asr (plain_text ignored)"
+RES_BASR_T=$(curl --fail -s -X POST "$BASE_URL/test/business/asr" \
+    -H "Content-Type: application/json" \
+    -d '{"mode": "plain_text", "lang": "fa"}')
+if echo "$RES_BASR_T" | jq -e '.outgoing | map(select(._method == "sendMessage")) | length > 0' >/dev/null; then
+    echo "Fail: business asr plain_text should not sendMessage: $RES_BASR_T"; exit 1
+fi
+
+echo "✅ Telegram Business ASR tests passed!"

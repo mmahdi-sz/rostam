@@ -1447,6 +1447,9 @@
       "failed": "❌ تبدیل صدا به متن با خطا مواجه شد\\. لطفاً دوباره تلاش کنید\\.",
       "cancelled": "🚫 عملیات تبدیل صدا به متن لغو شد\\.",
       "cancel_not_owner": "فقط کاربری که درخواست را ثبت کرده می‌تواند آن را لغو کند."
+    },
+    "business_asr": {
+      "connected": "✅ *اتصال بات به اکانت شما فعال شد\\!*\n\n🎙 *۱\\. تبدیل خودکار:* هر ویس یا ویدیو مسیجی که در چت‌های انتخاب‌شده \\(مثلاً غیرمخاطبین\\) برایتان ارسال شود، درجا با تایم‌استمپ تبدیل به متن می‌شود\\.\n💬 *۲\\. تبدیل دستی:* در هر چت خصوصی متصل‌شده، روی ویس یا ویدیو مسیج *Reply* بزنید و یکی از این‌ها را بفرستید: `.` یا `/asr` یا `متن`"
     }
   },
   "en": {
@@ -2897,6 +2900,9 @@
       "failed": "❌ Transcription failed\\. Please try again\\.",
       "cancelled": "🚫 Transcription cancelled\\.",
       "cancel_not_owner": "Only the user who started this request can cancel it."
+    },
+    "business_asr": {
+      "connected": "✅ *Bot connected to your Telegram account\\!*\n\n🎙 *1\\. Auto\\-transcribe:* Every incoming voice or video note in your selected chats \\(e\\.g\\. non\\-contacts\\) is transcribed instantly with timestamps\\.\n💬 *2\\. Manual reply:* Reply to any voice or video note in a connected private chat with `.` or `/asr`\\."
     }
   },
   "it": {
@@ -4347,6 +4353,9 @@
       "failed": "❌ Trascrizione non riuscita\\. Riprova più tardi\\.",
       "cancelled": "🚫 Trascrizione annullata\\.",
       "cancel_not_owner": "Solo l'utente che ha avviato la richiesta può annullarla."
+    },
+    "business_asr": {
+      "connected": "✅ *Bot collegato al tuo account Telegram\\!*\n\n🎙 *1\\. Trascrizione automatica:* Ogni vocale o videomessaggio ricevuto nelle chat selezionate \\(es\\. non contatti\\) viene trascritto subito con timestamp\\.\n💬 *2\\. Risposta manuale:* Rispondi a un vocale o videomessaggio in una chat privata collegata con `.` o `/asr`\\."
     }
   },
   "ru": {
@@ -5797,6 +5806,9 @@
       "failed": "❌ Ошибка расшифровки\\. Попробуйте ещё раз\\.",
       "cancelled": "🚫 Расшифровка отменена\\.",
       "cancel_not_owner": "Отменить запрос может только пользователь, который его запустил."
+    },
+    "business_asr": {
+      "connected": "✅ *Бот подключён к вашему аккаунту Telegram\\!*\n\n🎙 *1\\. Авторасшифровка:* Каждое входящее голосовое или видеосообщение в выбранных чатах \\(например, не из контактов\\) мгновенно расшифровывается с таймкодами\\.\n💬 *2\\. Ручной ответ:* Ответьте на голосовое или видеосообщение в подключённом личном чате текстом `.` или `/asr`\\."
     }
   }
 }

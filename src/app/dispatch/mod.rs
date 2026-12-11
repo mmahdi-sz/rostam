@@ -71,6 +71,43 @@ async fn handle_scoped_update(
         return Ok(());
     }
 
+    // Telegram Business / Chat Automation: connection lifecycle & private-chat ASR.
+    if let UpdateContent::BusinessConnection(conn) = content {
+        let lang = if state.database.is_some() {
+            stats::get_user_language(conn.user.id as i64)
+                .await
+                .unwrap_or_else(|| "fa".to_string())
+        } else {
+            "fa".to_string()
+        };
+        let api = state.api.clone();
+        LANG.scope(lang, async move {
+            crate::stt::business::handle_business_connection(&api, conn).await;
+        })
+        .await;
+        return Ok(());
+    }
+
+    if let UpdateContent::BusinessMessage(message) = content {
+        if message.from.as_ref().map_or(false, |u| u.is_bot) {
+            return Ok(());
+        }
+        let lang = if let (Some(u), true) = (message.from.as_ref(), state.database.is_some()) {
+            stats::get_user_language(u.id as i64)
+                .await
+                .unwrap_or_else(|| "fa".to_string())
+        } else {
+            "fa".to_string()
+        };
+        let api = state.api.clone();
+        let database = state.database.clone();
+        return LANG
+            .scope(lang, async move {
+                crate::stt::business::handle_business_message(api, *message, database).await
+            })
+            .await;
+    }
+
     // Guest Mode (Bot API 10.0): bot is not a member of the chat, so DM-only
     // language picker / force-join gates cannot sendMessage here; reply directly
     // via answerGuestQuery in the caller's language scope.

@@ -177,6 +177,8 @@ pub async fn run() -> anyhow::Result<()> {
             AllowedUpdate::CallbackQuery,
             AllowedUpdate::ChatMember,
             AllowedUpdate::GuestMessage,
+            AllowedUpdate::BusinessConnection,
+            AllowedUpdate::BusinessMessage,
         ])
         .build();
 

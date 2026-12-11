@@ -192,6 +192,27 @@ pub async fn intercept_bot_request(
         }));
     }
 
+    if method == "getBusinessConnection" {
+        let conn_id = payload
+            .get("business_connection_id")
+            .and_then(|v| v.as_str())
+            .unwrap_or("bc_test_1");
+        return Json(serde_json::json!({
+            "ok": true,
+            "result": {
+                "id": conn_id,
+                "user": { "id": 777000111, "is_bot": false, "first_name": "BizOwner" },
+                "user_chat_id": 777000111,
+                "date": 1700000000,
+                "rights": {
+                    "can_reply": true,
+                    "can_delete_all_messages": true
+                },
+                "is_enabled": true
+            }
+        }));
+    }
+
     Json(serde_json::json!({
         "ok": true,
         "result": {

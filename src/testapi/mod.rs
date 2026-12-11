@@ -93,6 +93,7 @@ pub async fn run() -> anyhow::Result<()> {
         .route("/test/tts/ux", post(endpoints::ai::test_tts_ux))
         .route("/test/stt/ready", post(endpoints::ai::test_stt_ready))
         .route("/test/guest/asr", post(endpoints::ai::test_guest_asr))
+        .route("/test/business/asr", post(endpoints::ai::test_business_asr))
         .route(
             "/test/deoldify/colorized",
             post(endpoints::ai::test_deoldify_colorize),

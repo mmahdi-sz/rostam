@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)  
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## [2.10.0] - 2026-12-11
+
+### Added
+- Support Telegram Business / Chat Automation (`business_connection` + `business_message`) for automatic real-time Persian transcription of incoming voice/video notes and audio files via Pardis Studio (`shenava`, `verbose_json` with timestamps).
+- Support manual owner reply triggers (`.`, `/asr`, `متن`, `@Rostam_robot`) in connected private chats with optional trigger-message cleanup and private DM fallback when `can_reply` is disabled.
+- Add `/test/business/asr` TestAPI endpoint and 4-language `business_asr.connected` i18n strings.
+
 ## [2.9.0] - 2026-12-11
 
 ### Added
