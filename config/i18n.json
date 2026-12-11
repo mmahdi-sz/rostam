@@ -1450,6 +1450,14 @@
     },
     "business_asr": {
       "connected": "✅ *اتصال بات به اکانت شما فعال شد\\!*\n\n🎙 *۱\\. تبدیل خودکار:* هر ویس یا ویدیو مسیجی که در چت‌های انتخاب‌شده \\(مثلاً غیرمخاطبین\\) برایتان ارسال شود، درجا با تایم‌استمپ تبدیل به متن می‌شود\\.\n💬 *۲\\. تبدیل دستی:* در هر چت خصوصی متصل‌شده، روی ویس یا ویدیو مسیج *Reply* بزنید و یکی از این‌ها را بفرستید: `.` یا `/asr` یا `متن`"
+    },
+    "asr_menu": {
+      "title": "🎙 *تنظیمات حذف نویز پیش از تبدیل صدا به متن \\(ASR\\)*\n\nمدل فعال فعلی: *{current}*\n\nروی هر مدل بزنید تا فعال \\(سبز\\) شود\\. در تبدیل ویس با شنوا \\(حالت بیزینس و مهمان\\) ابتدا ویس با مدل انتخابی پاکسازی می‌شود\\.",
+      "model_none": "بدون حذف نویز (سریع)",
+      "model_dpdfnet4": "DPDFNet4 (پیشنهادی)",
+      "model_dpdfnet2_hr": "DPDFNet2 48kHz",
+      "model_inworld_rt": "Inworld Realtime",
+      "model_inworld_off": "Inworld Offline"
     }
   },
   "en": {
@@ -2903,6 +2911,14 @@
     },
     "business_asr": {
       "connected": "✅ *Bot connected to your Telegram account\\!*\n\n🎙 *1\\. Auto\\-transcribe:* Every incoming voice or video note in your selected chats \\(e\\.g\\. non\\-contacts\\) is transcribed instantly with timestamps\\.\n💬 *2\\. Manual reply:* Reply to any voice or video note in a connected private chat with `.` or `/asr`\\."
+    },
+    "asr_menu": {
+      "title": "🎙 *ASR Pre\\-Denoise Settings*\n\nActive model: *{current}*\n\nTap any model to enable it \\(green\\)\\. Voice notes sent for Shenava transcription will be denoised with the selected model first\\.",
+      "model_none": "No Denoise (Fast)",
+      "model_dpdfnet4": "DPDFNet4 (Recommended)",
+      "model_dpdfnet2_hr": "DPDFNet2 48kHz",
+      "model_inworld_rt": "Inworld Realtime",
+      "model_inworld_off": "Inworld Offline"
     }
   },
   "it": {
@@ -4356,6 +4372,14 @@
     },
     "business_asr": {
       "connected": "✅ *Bot collegato al tuo account Telegram\\!*\n\n🎙 *1\\. Trascrizione automatica:* Ogni vocale o videomessaggio ricevuto nelle chat selezionate \\(es\\. non contatti\\) viene trascritto subito con timestamp\\.\n💬 *2\\. Risposta manuale:* Rispondi a un vocale o videomessaggio in una chat privata collegata con `.` o `/asr`\\."
+    },
+    "asr_menu": {
+      "title": "🎙 *Impostazioni Riduzione Rumore ASR*\n\nModello attivo: *{current}*\n\nTocca un modello per attivarlo \\(verde\\)\\. I vocali inviati a Shenava verranno puliti prima della trascrizione\\.",
+      "model_none": "Senza Denoise (Veloce)",
+      "model_dpdfnet4": "DPDFNet4 (Consigliato)",
+      "model_dpdfnet2_hr": "DPDFNet2 48kHz",
+      "model_inworld_rt": "Inworld Realtime",
+      "model_inworld_off": "Inworld Offline"
     }
   },
   "ru": {
@@ -5809,6 +5833,14 @@
     },
     "business_asr": {
       "connected": "✅ *Бот подключён к вашему аккаунту Telegram\\!*\n\n🎙 *1\\. Авторасшифровка:* Каждое входящее голосовое или видеосообщение в выбранных чатах \\(например, не из контактов\\) мгновенно расшифровывается с таймкодами\\.\n💬 *2\\. Ручной ответ:* Ответьте на голосовое или видеосообщение в подключённом личном чате текстом `.` или `/asr`\\."
+    },
+    "asr_menu": {
+      "title": "🎙 *Настройки шумоподавления ASR*\n\nАктивная модель: *{current}*\n\nНажмите на модель, чтобы включить её \\(зелёная\\)\\. Голосовые сообщения перед расшифровкой в Shenava будут очищаться выбранной моделью\\.",
+      "model_none": "Без шумоподавления (Быстро)",
+      "model_dpdfnet4": "DPDFNet4 (Рекомендуется)",
+      "model_dpdfnet2_hr": "DPDFNet2 48kHz",
+      "model_inworld_rt": "Inworld Realtime",
+      "model_inworld_off": "Inworld Offline"
     }
   }
 }

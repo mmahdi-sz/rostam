@@ -567,3 +567,88 @@ pub async fn test_business_asr(Json(req): Json<BusinessAsrReq>) -> Json<Business
         traces,
     })
 }
+
+// ── /asr denoise model picker menu ───────────────────────────────────────────
+
+#[derive(Deserialize)]
+pub struct AsrMenuReq {
+    pub user_id: Option<i64>,
+    pub select: Option<String>,
+    pub lang: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct AsrMenuResp {
+    pub ok: bool,
+    pub selected: String,
+    pub outgoing: Vec<serde_json::Value>,
+    pub traces: Vec<serde_json::Value>,
+}
+
+pub async fn test_asr_menu(Json(req): Json<AsrMenuReq>) -> Json<AsrMenuResp> {
+    use frankenstein::client_reqwest::Bot;
+    use frankenstein::types::{CallbackQuery, Chat, ChatType, MaybeInaccessibleMessage, Message, User};
+
+    let port = std::env::var("TESTAPI_PORT").unwrap_or_else(|_| "14379".to_string());
+    let api = Bot::new_url(format!("http://127.0.0.1:{port}/bot"));
+    let user_id = req.user_id.unwrap_or(555_999_111);
+    let lang = req.lang.unwrap_or_else(|| "fa".to_string());
+
+    crate::testapi::state::CAPTURED_PAYLOADS
+        .lock()
+        .unwrap()
+        .clear();
+    let traces_arc = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+
+    let select = req.select.clone();
+    crate::i18n::LANG
+        .scope(lang, async {
+            crate::log::CAPTURED_TRACES
+                .scope(traces_arc.clone(), async {
+                    if let Some(model_key) = select {
+                        let user = User::builder()
+                            .id(user_id as u64)
+                            .is_bot(false)
+                            .first_name("AsrTester")
+                            .build();
+                        let chat = Chat::builder()
+                            .id(user_id)
+                            .type_field(ChatType::Private)
+                            .build();
+                        let msg = Message::builder()
+                            .message_id(55)
+                            .date(1_700_000_000)
+                            .chat(chat)
+                            .build();
+                        let cq = CallbackQuery::builder()
+                            .id("cb_asr_1".to_string())
+                            .from(user)
+                            .chat_instance("ci_1".to_string())
+                            .message(MaybeInaccessibleMessage::Message(Box::new(msg)))
+                            .data(format!("asr:dn:{model_key}"))
+                            .build();
+                        crate::stt::asr_menu::handle_asr_callback(&api, &cq).await;
+                    } else {
+                        crate::stt::asr_menu::send_asr_menu(&api, user_id, user_id).await;
+                    }
+                })
+                .await
+        })
+        .await;
+
+    let selected = crate::stt::asr_menu::get_user_denoise_choice(user_id)
+        .as_key()
+        .to_string();
+    let outgoing = crate::testapi::state::CAPTURED_PAYLOADS
+        .lock()
+        .unwrap()
+        .clone();
+    let traces = traces_arc.lock().unwrap().clone();
+
+    Json(AsrMenuResp {
+        ok: true,
+        selected,
+        outgoing,
+        traces,
+    })
+}

@@ -8,9 +8,10 @@ use crate::bot::{
     CB_ADMIN_BROADCAST, CB_ADMIN_FORCE_JOIN, CB_ADMIN_GEN_CODE, CB_ADMIN_PANEL, CB_ADMIN_SECTION,
     CB_ADMIN_STATS, CB_AI_DENOISE, CB_AI_DEOLDIFY, CB_AI_GWM, CB_AI_NOBG, CB_AI_SEP, CB_AI_STT,
     CB_AI_TTS, CB_AI_UPSCALE, CB_BROADCAST_MODE_COPY, CB_BROADCAST_MODE_FORWARD,
-    CB_BROADCAST_SEND_ACTIVE, CB_BROADCAST_SEND_ALL, CB_BROADCAST_TOGGLE_PIN, CB_DENOISE_CANCEL,
-    CB_DEOLDIFY_CANCEL, CB_NOBG_CANCEL, CB_START_AI_LAB, CB_START_GUIDE, CB_START_GUIDE_PLATFORM,
-    CB_START_LEADERBOARD, CB_START_STUDIO, CB_START_TOOLS, CB_TTS_CANCEL, CB_USER_PANEL,
+    CB_BROADCAST_SEND_ACTIVE, CB_BROADCAST_SEND_ALL, CB_BROADCAST_TOGGLE_PIN, CB_CDN_CANCEL,
+    CB_CDN_JOBCANCEL, CB_DENOISE_CANCEL, CB_DEOLDIFY_CANCEL, CB_NOBG_CANCEL, CB_START_AI_LAB,
+    CB_START_GUIDE, CB_START_GUIDE_PLATFORM, CB_START_LEADERBOARD, CB_START_STUDIO, CB_START_TOOLS,
+    CB_TOOLS_CDN, CB_TTS_CANCEL, CB_USER_PANEL,
 };
 use crate::emoji::{BroadcastMode, FlowState, handler as emoji_handler};
 use crate::youtube::trace::log_trace;
@@ -111,6 +112,11 @@ pub(super) async fn handle_callback(
             database,
         )
         .await;
+        return Ok(());
+    }
+
+    if cb_data.starts_with("asr:") {
+        crate::stt::asr_menu::handle_asr_callback(api, &callback_query).await;
         return Ok(());
     }
 
@@ -718,6 +724,64 @@ pub(super) async fn handle_callback(
             )
             .await;
         }
+        return Ok(());
+    }
+
+    if cb_data == CB_TOOLS_CDN {
+        let trace_id = next_trace_id();
+        log_ev!("cdn", trace_id, "cb_cdn_entry", "user_id" => cb_user_id);
+        let _ = api
+            .answer_callback_query(
+                &AnswerCallbackQueryParams::builder()
+                    .callback_query_id(callback_query.id.clone())
+                    .build(),
+            )
+            .await;
+        if let Some(MaybeInaccessibleMessage::Message(message)) = callback_query.message {
+            crate::cdn::enter_cdn(
+                api,
+                message.chat.id,
+                message.message_id,
+                cb_user_id as i64,
+                flow_manager,
+            )
+            .await;
+        }
+        return Ok(());
+    }
+
+    if cb_data == CB_CDN_CANCEL {
+        let trace_id = next_trace_id();
+        log_ev!("cdn", trace_id, "cb_cdn_cancel", "user_id" => cb_user_id);
+        let _ = api
+            .answer_callback_query(
+                &AnswerCallbackQueryParams::builder()
+                    .callback_query_id(callback_query.id.clone())
+                    .build(),
+            )
+            .await;
+        if let Some(MaybeInaccessibleMessage::Message(message)) = callback_query.message {
+            crate::cdn::handle_cdn_cancel(
+                api,
+                message.chat.id,
+                message.message_id,
+                cb_user_id as i64,
+                flow_manager,
+            )
+            .await;
+        }
+        return Ok(());
+    }
+
+    if cb_data == CB_CDN_JOBCANCEL {
+        let _ = api
+            .answer_callback_query(
+                &AnswerCallbackQueryParams::builder()
+                    .callback_query_id(callback_query.id.clone())
+                    .build(),
+            )
+            .await;
+        crate::cdn::handle_cdn_jobcancel(cb_user_id as i64).await;
         return Ok(());
     }
 

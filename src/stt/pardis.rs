@@ -30,54 +30,137 @@ pub struct TranscriptionResult {
 }
 
 /// Transcribe an audio file via Pardis Studio `POST /v1/audio/transcriptions`.
+#[allow(dead_code)]
 pub async fn transcribe_file(
     path: &Path,
     language: &str,
     response_format: &str,
+) -> anyhow::Result<TranscriptionResult> {
+    transcribe_file_with_denoise(path, language, response_format, None).await
+}
+
+/// Optional HTTP denoise (`POST /v1/audio/denoise`) followed by `POST /v1/audio/transcriptions`.
+pub async fn transcribe_file_with_denoise(
+    path: &Path,
+    language: &str,
+    response_format: &str,
+    denoise_model: Option<&str>,
 ) -> anyhow::Result<TranscriptionResult> {
     let base_url = config::pardis_studio_url();
     let model = config::pardis_studio_model();
     let keep_alive = config::pardis_studio_keep_alive();
     let timeout_secs = config::pardis_studio_timeout_secs();
 
-    transcribe_file_with_url(
+    let raw_bytes = tokio::fs::read(path)
+        .await
+        .with_context(|| format!("failed to read audio file {}", path.display()))?;
+    let raw_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("audio.ogg")
+        .to_string();
+
+    let (audio_bytes, file_name) = if let Some(dn_model) = denoise_model {
+        match denoise_bytes(
+            &base_url,
+            dn_model,
+            &keep_alive,
+            timeout_secs,
+            raw_bytes.clone(),
+            &raw_name,
+        )
+        .await
+        {
+            Ok(clean_wav) => (clean_wav, "denoised.wav".to_string()),
+            Err(e) => {
+                tracing::warn!(
+                    domain = "pardis",
+                    event = "denoise_fallback",
+                    model = dn_model,
+                    err = %e,
+                    "denoise failed, falling back to raw audio"
+                );
+                (raw_bytes, raw_name)
+            }
+        }
+    } else {
+        (raw_bytes, raw_name)
+    };
+
+    transcribe_bytes_with_url(
         &base_url,
         &model,
         &keep_alive,
         timeout_secs,
-        path,
+        audio_bytes,
+        &file_name,
         language,
         response_format,
     )
     .await
 }
 
-/// Lower-level helper taking explicit endpoint config (used by tests and prod).
-pub async fn transcribe_file_with_url(
+/// Denoise audio bytes via Pardis Studio `POST /v1/audio/denoise` (returns WAV bytes).
+pub async fn denoise_bytes(
+    base_url: &str,
+    denoise_model: &str,
+    keep_alive: &str,
+    timeout_secs: u64,
+    bytes: Vec<u8>,
+    file_name: &str,
+) -> anyhow::Result<Vec<u8>> {
+    let file_part = Part::bytes(bytes).file_name(file_name.to_string());
+    let form = Form::new()
+        .text("model", denoise_model.to_string())
+        .text("output_format", "wav")
+        .text("keep_alive", keep_alive.to_string())
+        .part("file", file_part);
+
+    let url = format!("{}/v1/audio/denoise", base_url.trim_end_matches('/'));
+    let resp = crate::http::client()
+        .post(&url)
+        .timeout(Duration::from_secs(timeout_secs))
+        .multipart(form)
+        .send()
+        .await
+        .with_context(|| format!("pardis-studio denoise request to {url} failed"))?;
+
+    let status = resp.status();
+    if !status.is_success() {
+        let body = resp.text().await.unwrap_or_default();
+        let snippet: String = body.chars().take(240).collect();
+        return Err(anyhow!("pardis-studio denoise HTTP {status}: {snippet}"));
+    }
+
+    let out = resp
+        .bytes()
+        .await
+        .context("failed to read pardis-studio denoise response bytes")?;
+    if out.is_empty() {
+        return Err(anyhow!("pardis-studio denoise returned empty body"));
+    }
+    Ok(out.to_vec())
+}
+
+/// Lower-level helper taking explicit endpoint config and audio bytes.
+#[allow(clippy::too_many_arguments)]
+pub async fn transcribe_bytes_with_url(
     base_url: &str,
     model: &str,
     keep_alive: &str,
     timeout_secs: u64,
-    path: &Path,
+    bytes: Vec<u8>,
+    file_name: &str,
     language: &str,
     response_format: &str,
 ) -> anyhow::Result<TranscriptionResult> {
-    let bytes = tokio::fs::read(path)
-        .await
-        .with_context(|| format!("failed to read audio file {}", path.display()))?;
-
-    let file_name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("audio.ogg")
-        .to_string();
-
-    let file_part = Part::bytes(bytes).file_name(file_name);
+    let file_part = Part::bytes(bytes).file_name(file_name.to_string());
 
     let form = Form::new()
         .text("model", model.to_string())
         .text("language", language.to_string())
         .text("response_format", response_format.to_string())
+        .text("vad", "true")
         .text("keep_alive", keep_alive.to_string())
         .part("file", file_part);
 
@@ -124,15 +207,29 @@ pub fn format_ts(secs: f64) -> String {
     }
 }
 
-/// Render segments with timestamps `[MM:SS] text`, falling back to full text.
+/// Strip tokenizer artifacts such as `<unk>` and normalize whitespace.
+fn clean_transcript_text(raw: &str) -> String {
+    raw.replace("<unk>", " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Render segments with their exact timestamps `[MM:SS - MM:SS] text`, falling back to full text.
 pub fn format_timestamped_transcript(res: &TranscriptionResult) -> String {
     let lines: Vec<String> = res
         .segments
         .iter()
         .filter_map(|seg| {
-            let clean = seg.text.trim();
+            let clean = clean_transcript_text(&seg.text);
             if clean.is_empty() {
                 None
+            } else if seg.end > seg.start {
+                Some(format!(
+                    "[{} - {}] {clean}",
+                    format_ts(seg.start),
+                    format_ts(seg.end)
+                ))
             } else {
                 Some(format!("[{}] {clean}", format_ts(seg.start)))
             }
@@ -142,7 +239,7 @@ pub fn format_timestamped_transcript(res: &TranscriptionResult) -> String {
     if !lines.is_empty() {
         lines.join("\n")
     } else {
-        res.text.trim().to_string()
+        clean_transcript_text(&res.text)
     }
 }
 
@@ -174,13 +271,13 @@ mod tests {
         assert_eq!(parsed.duration, Some(7.5));
         assert_eq!(
             format_timestamped_transcript(&parsed),
-            "[00:00] سلام دنیا\n[00:05] چطوری"
+            "[00:00 - 00:02] سلام دنیا\n[00:05 - 00:07] چطوری"
         );
     }
 
     #[test]
     fn test_parse_plain_json_fallback() {
-        let raw = r#"{"text": "متن ساده"}"#;
+        let raw = r#"{"text": "متن  <unk>  ساده<unk>"}"#;
         let parsed = parse_transcription_body(raw).unwrap();
         assert_eq!(format_timestamped_transcript(&parsed), "متن ساده");
     }

@@ -567,7 +567,14 @@ async fn run_business_asr_pipeline(
         .await;
     });
 
-    log_ev!("business_asr", trace_id, "pardis_call_start", "model" => config::pardis_studio_model());
+    let denoise_model = crate::stt::asr_menu::get_user_denoise_choice(owner_user_id).model_id();
+    log_ev!(
+        "business_asr",
+        trace_id,
+        "pardis_call_start",
+        "model" => config::pardis_studio_model(),
+        "denoise" => denoise_model.unwrap_or("none")
+    );
     let cancel_wait = async {
         while !cancel_flag.load(Ordering::SeqCst) {
             tokio::time::sleep(Duration::from_millis(200)).await;
@@ -575,7 +582,7 @@ async fn run_business_asr_pipeline(
     };
 
     let outcome = tokio::select! {
-        res = pardis::transcribe_file(&input_path, "fa", "verbose_json") => Some(res),
+        res = pardis::transcribe_file_with_denoise(&input_path, "fa", "verbose_json", denoise_model) => Some(res),
         _ = cancel_wait => None,
     };
 

@@ -1292,3 +1292,31 @@ if echo "$RES_BASR_T" | jq -e '.outgoing | map(select(._method == "sendMessage")
 fi
 
 echo "✅ Telegram Business ASR tests passed!"
+
+echo ""
+echo "=== Running /asr Denoise Menu Tests ==="
+
+echo "Testing /test/asr/menu (open menu -> default none is green, others red)"
+RES_ASRM_OPEN=$(curl --fail -s -X POST "$BASE_URL/test/asr/menu" \
+    -H "Content-Type: application/json" \
+    -d '{"user_id": 555999111, "lang": "fa"}')
+if [ "$(echo "$RES_ASRM_OPEN" | jq -r '.selected')" != "none" ]; then
+    echo "Fail: asr menu default should be none: $RES_ASRM_OPEN"; exit 1
+fi
+if [ "$(echo "$RES_ASRM_OPEN" | jq -r '.outgoing[0].reply_markup.inline_keyboard[0][0].style')" != "success" ] || \
+   [ "$(echo "$RES_ASRM_OPEN" | jq -r '.outgoing[0].reply_markup.inline_keyboard[1][0].style')" != "danger" ]; then
+    echo "Fail: asr menu initial styles mismatch: $RES_ASRM_OPEN"; exit 1
+fi
+
+echo "Testing /test/asr/menu (select dpdfnet4 -> dpdfnet4 turns green, none turns red)"
+RES_ASRM_SEL=$(curl --fail -s -X POST "$BASE_URL/test/asr/menu" \
+    -H "Content-Type: application/json" \
+    -d '{"user_id": 555999111, "select": "dpdfnet4", "lang": "fa"}')
+if [ "$(echo "$RES_ASRM_SEL" | jq -r '.selected')" != "dpdfnet4" ]; then
+    echo "Fail: asr menu select dpdfnet4 failed: $RES_ASRM_SEL"; exit 1
+fi
+if ! echo "$RES_ASRM_SEL" | jq -e '.outgoing | map(select(._method == "editMessageText" and .reply_markup.inline_keyboard[1][0].style == "success" and .reply_markup.inline_keyboard[0][0].style == "danger")) | length > 0' >/dev/null; then
+    echo "Fail: asr menu toggle green/red edit mismatch: $RES_ASRM_SEL"; exit 1
+fi
+
+echo "✅ /asr Denoise Menu tests passed!"

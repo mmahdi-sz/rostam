@@ -209,6 +209,12 @@ pub(crate) async fn handle_message(
             }
             return Ok(());
         }
+        if cmd == "/asr" {
+            if let Some(uid) = user_id {
+                crate::stt::asr_menu::send_asr_menu(api, message.chat.id, uid).await;
+            }
+            return Ok(());
+        }
         if cmd == "/language" {
             send_lang_picker(api, message.chat.id).await?;
             return Ok(());

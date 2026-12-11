@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)  
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## [2.11.0] - 2026-12-11
+
+### Added
+- Add `/asr` command and inline settings menu (`asr:dn:*`) allowing each user to toggle Pardis Studio HTTP pre-denoise models (`dpdfnet4`, `dpdfnet2-48khz-hr`, `inworld-realtime`, `inworld-offline`, or off) with green/red active indicators.
+- Add `POST /v1/audio/denoise` client integration in `stt::pardis` with graceful raw-audio fallback and `/test/asr/menu` TestAPI coverage.
+
+### Fixed
+- Pass `vad=true` to Pardis Studio `/v1/audio/transcriptions`, render full `[MM:SS - MM:SS]` segment ranges, and strip `<unk>` tokenizer artifacts from output text.
+
 ## [2.10.0] - 2026-12-11
 
 ### Added

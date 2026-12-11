@@ -1,5 +1,6 @@
 //! Speech-to-text (STT) processing subsystem powered by Vosk, DeepFilterNet, and Pardis Studio.
 
+pub mod asr_menu;
 pub mod business;
 pub mod config;
 pub mod deepfilter;
