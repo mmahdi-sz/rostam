@@ -62,27 +62,40 @@ pub fn is_empty_guest_mention(text: Option<&str>, bot_username: &str) -> bool {
     false
 }
 
-/// Extract ONLY Telegram voice messages (`reply.voice`, Ogg/Opus `.oga`/`.ogg`) within 10 minutes.
+/// Extract ONLY Telegram voice messages (`reply.voice`, Ogg/Opus `.oga`/`.ogg`)
+/// and circular video notes (`reply.video_note`, `.mp4`) within 10 minutes.
 pub fn extract_reply_audio(msg: &Message) -> Option<GuestAudioMedia> {
     let reply = msg.reply_to_message.as_deref()?;
-    let voice = reply.voice.as_ref()?;
-    if let Some(mime) = voice.mime_type.as_deref() {
-        let lower = mime.to_ascii_lowercase();
-        let allowed = lower.starts_with("audio/ogg")
-            || lower.starts_with("audio/opus")
-            || lower.starts_with("audio/oga");
-        if !allowed {
+    if let Some(voice) = reply.voice.as_ref() {
+        if let Some(mime) = voice.mime_type.as_deref() {
+            let lower = mime.to_ascii_lowercase();
+            let allowed = lower.starts_with("audio/ogg")
+                || lower.starts_with("audio/opus")
+                || lower.starts_with("audio/oga");
+            if !allowed {
+                return None;
+            }
+        }
+        if voice.duration > crate::stt::business::MAX_BUSINESS_VOICE_DURATION_SECS {
             return None;
         }
+        return Some(GuestAudioMedia {
+            file_id: voice.file_id.clone(),
+            duration_secs: Some(voice.duration),
+            file_ext: "oga".to_string(),
+        });
     }
-    if voice.duration > crate::stt::business::MAX_BUSINESS_VOICE_DURATION_SECS {
-        return None;
+    if let Some(vn) = reply.video_note.as_ref() {
+        if vn.duration > crate::stt::business::MAX_BUSINESS_VOICE_DURATION_SECS {
+            return None;
+        }
+        return Some(GuestAudioMedia {
+            file_id: vn.file_id.clone(),
+            duration_secs: Some(vn.duration),
+            file_ext: "mp4".to_string(),
+        });
     }
-    Some(GuestAudioMedia {
-        file_id: voice.file_id.clone(),
-        duration_secs: Some(voice.duration),
-        file_ext: "oga".to_string(),
-    })
+    None
 }
 
 fn guest_cancel_keyboard(user_id: i64) -> InlineKeyboardMarkup {

@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)  
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## [2.12.2] - 2026-12-12
+
+### Fixed
+- Allow Telegram circular video notes (`msg.video_note`, `.mp4`, <=10m) alongside Ogg/Opus voice messages (`msg.voice`) in Business/Chat Automation and Guest Mode ASR (`stt::business`, `stt::guest`), while continuing to reject non-voice `audio` and `document` attachments.
+
 ## [2.12.1] - 2026-12-12
 
 ### Changed

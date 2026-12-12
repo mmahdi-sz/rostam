@@ -57,24 +57,34 @@ pub fn is_voice_within_duration_limit(duration_secs: u32) -> bool {
     duration_secs <= MAX_BUSINESS_VOICE_DURATION_SECS
 }
 
-/// Extract ONLY Telegram voice messages (`msg.voice`, Ogg/Opus `.oga`/`.ogg`) from a message.
-/// Non-voice audio files (`msg.audio`), video notes (`msg.video_note`), and documents are ignored.
+/// Extract ONLY Telegram voice messages (`msg.voice`, Ogg/Opus `.oga`/`.ogg`)
+/// and circular video notes (`msg.video_note`, `.mp4`) from a message.
+/// Non-voice audio files (`msg.audio`) and documents are ignored.
 pub fn extract_message_audio(msg: &Message) -> Option<GuestAudioMedia> {
-    let voice = msg.voice.as_ref()?;
-    if let Some(mime) = voice.mime_type.as_deref() {
-        let lower = mime.to_ascii_lowercase();
-        let allowed = lower.starts_with("audio/ogg")
-            || lower.starts_with("audio/opus")
-            || lower.starts_with("audio/oga");
-        if !allowed {
-            return None;
+    if let Some(voice) = msg.voice.as_ref() {
+        if let Some(mime) = voice.mime_type.as_deref() {
+            let lower = mime.to_ascii_lowercase();
+            let allowed = lower.starts_with("audio/ogg")
+                || lower.starts_with("audio/opus")
+                || lower.starts_with("audio/oga");
+            if !allowed {
+                return None;
+            }
         }
+        return Some(GuestAudioMedia {
+            file_id: voice.file_id.clone(),
+            duration_secs: Some(voice.duration),
+            file_ext: "oga".to_string(),
+        });
     }
-    Some(GuestAudioMedia {
-        file_id: voice.file_id.clone(),
-        duration_secs: Some(voice.duration),
-        file_ext: "oga".to_string(),
-    })
+    if let Some(vn) = msg.video_note.as_ref() {
+        return Some(GuestAudioMedia {
+            file_id: vn.file_id.clone(),
+            duration_secs: Some(vn.duration),
+            file_ext: "mp4".to_string(),
+        });
+    }
+    None
 }
 
 /// Returns true when the owner's reply text is a manual transcription trigger.
@@ -1088,7 +1098,10 @@ mod tests {
                     .build(),
             )
             .build();
-        assert!(extract_message_audio(&vn_msg).is_none());
+        let vn_extracted = extract_message_audio(&vn_msg).expect("video_note should be accepted");
+        assert_eq!(vn_extracted.file_id, "vn1");
+        assert_eq!(vn_extracted.file_ext, "mp4");
+        assert_eq!(vn_extracted.duration_secs, Some(15));
 
         let doc_msg = Message::builder()
             .message_id(5)
