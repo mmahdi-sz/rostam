@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)  
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## [2.12.0] - 2026-12-12
+
+### Added
+- Send full timestamped Persian ASR transcripts exceeding Telegram's 4,096 UTF-16 limit to the owner's DM via Bot API 10.3 `sendRichMessage` (`heading` + `paragraph` blocks up to 30,000 chars per rich message, split across multiple parts when needed, with automatic chunked MarkdownV2 fallback).
+- Edit the business-chat status message with a truncated preview and a localized notice (`business_asr.sent_full_to_dm`) across all 4 languages (`fa`, `en`, `it`, `ru`), plus unit tests for truncation detection and single/multi-part rich-message pagination.
+
 ## [2.11.0] - 2026-12-11
 
 ### Added

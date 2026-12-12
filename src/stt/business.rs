@@ -28,6 +28,9 @@ use crate::stt::guest::{GuestAudioMedia, truncate_for_telegram_md};
 use crate::stt::pardis;
 
 const BUSINESS_QUOTA_WINDOW_SECS: i64 = 365 * 86_400;
+const TELEGRAM_MAX_UTF16_LEN: usize = 4000;
+const RICH_MESSAGE_MAX_CHARS: usize = 30_000;
+const RICH_PARAGRAPH_MAX_CHARS: usize = 2_000;
 
 #[derive(Debug, Clone)]
 pub struct BusinessConnInfo {
@@ -313,6 +316,7 @@ pub async fn handle_business_message(
                 api,
                 delivery_conn_id,
                 target_chat_id,
+                conn_info.owner_chat_id,
                 status_msg_id,
                 conn_info.owner_user_id,
                 media,
@@ -362,11 +366,311 @@ fn format_free_time(secs: i64) -> String {
     }
 }
 
+/// Returns true when `header_md + md_escape(raw_transcript)` exceeds Telegram's 4096 UTF-16 limit.
+pub fn is_transcript_truncated(header_md: &str, raw_transcript: &str) -> bool {
+    let full = format!("{header_md}{}", md_escape(raw_transcript));
+    full.encode_utf16().count() > TELEGRAM_MAX_UTF16_LEN
+}
+
+/// Split an oversized line into slices of at most `max_chars` characters on whitespace when possible.
+fn split_long_line(line: &str, max_chars: usize) -> Vec<String> {
+    let mut parts = Vec::new();
+    let mut current = String::new();
+    let mut current_len = 0usize;
+
+    for word in line.split_whitespace() {
+        let wlen = word.chars().count();
+        if current_len == 0 {
+            if wlen <= max_chars {
+                current.push_str(word);
+                current_len = wlen;
+            } else {
+                // Hard-split single huge token.
+                let mut chunk = String::new();
+                let mut clen = 0usize;
+                for ch in word.chars() {
+                    if clen >= max_chars {
+                        parts.push(std::mem::take(&mut chunk));
+                        clen = 0;
+                    }
+                    chunk.push(ch);
+                    clen += 1;
+                }
+                if !chunk.is_empty() {
+                    current = chunk;
+                    current_len = clen;
+                }
+            }
+        } else if current_len + 1 + wlen <= max_chars {
+            current.push(' ');
+            current.push_str(word);
+            current_len += 1 + wlen;
+        } else {
+            parts.push(std::mem::take(&mut current));
+            current.push_str(word);
+            current_len = wlen;
+        }
+    }
+    if !current.is_empty() {
+        parts.push(current);
+    }
+    parts
+}
+
+/// Group plain transcript text into Bot API 10.3 `InputRichBlock` pages, each under `RICH_MESSAGE_MAX_CHARS`.
+pub fn build_rich_transcript_pages<F>(
+    single_title: &str,
+    part_title_fn: F,
+    body: &str,
+) -> Vec<Vec<serde_json::Value>>
+where
+    F: Fn(usize, usize) -> String,
+{
+    let mut paragraphs: Vec<String> = Vec::new();
+    let mut current_para = String::new();
+    let mut current_len = 0usize;
+
+    for raw_line in body.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let segments = if line.chars().count() > RICH_PARAGRAPH_MAX_CHARS {
+            split_long_line(line, RICH_PARAGRAPH_MAX_CHARS)
+        } else {
+            vec![line.to_string()]
+        };
+
+        for seg in segments {
+            let slen = seg.chars().count();
+            if current_len == 0 {
+                current_para.push_str(&seg);
+                current_len = slen;
+            } else if current_len + 1 + slen <= RICH_PARAGRAPH_MAX_CHARS {
+                current_para.push('\n');
+                current_para.push_str(&seg);
+                current_len += 1 + slen;
+            } else {
+                paragraphs.push(std::mem::take(&mut current_para));
+                current_para.push_str(&seg);
+                current_len = slen;
+            }
+        }
+    }
+    if !current_para.is_empty() {
+        paragraphs.push(current_para);
+    }
+    if paragraphs.is_empty() {
+        paragraphs.push(body.to_string());
+    }
+
+    // Reserve headroom for the heading text on each page.
+    let heading_budget = single_title.chars().count().max(128) + 32;
+    let body_budget = RICH_MESSAGE_MAX_CHARS.saturating_sub(heading_budget);
+
+    let mut page_paras: Vec<Vec<String>> = Vec::new();
+    let mut cur_page: Vec<String> = Vec::new();
+    let mut cur_chars = 0usize;
+
+    for para in paragraphs {
+        let plen = para.chars().count();
+        if !cur_page.is_empty() && cur_chars + plen + 2 > body_budget {
+            page_paras.push(std::mem::take(&mut cur_page));
+            cur_chars = 0;
+        }
+        cur_chars += plen + 2;
+        cur_page.push(para);
+    }
+    if !cur_page.is_empty() {
+        page_paras.push(cur_page);
+    }
+
+    let total = page_paras.len();
+    page_paras
+        .into_iter()
+        .enumerate()
+        .map(|(idx, paras)| {
+            let heading = if total == 1 {
+                single_title.to_string()
+            } else {
+                part_title_fn(idx + 1, total)
+            };
+            let mut blocks = Vec::with_capacity(paras.len() + 1);
+            blocks.push(serde_json::json!({
+                "type": "heading",
+                "size": 2,
+                "text": heading,
+            }));
+            for p in paras {
+                blocks.push(serde_json::json!({
+                    "type": "paragraph",
+                    "text": p,
+                }));
+            }
+            blocks
+        })
+        .collect()
+}
+
+/// Send a Telegram Bot API 10.3 `sendRichMessage` directly via the shared HTTP client.
+async fn send_rich_message_dm(chat_id: i64, blocks: Vec<serde_json::Value>) -> anyhow::Result<()> {
+    let token = config::bot_token()?;
+    let base = config::bot_api_base_url()
+        .unwrap_or_else(|| "https://api.telegram.org".to_string());
+    let url = format!("{}/bot{token}/sendRichMessage", base.trim_end_matches('/'));
+    let payload = serde_json::json!({
+        "chat_id": chat_id,
+        "rich_message": {
+            "blocks": blocks,
+        }
+    });
+
+    let resp = crate::http::client()
+        .post(&url)
+        .json(&payload)
+        .timeout(Duration::from_secs(30))
+        .send()
+        .await?;
+    let status = resp.status();
+    let body_text = resp.text().await.unwrap_or_default();
+    if !status.is_success() {
+        anyhow::bail!("sendRichMessage HTTP {status}: {body_text}");
+    }
+    let parsed: serde_json::Value = serde_json::from_str(&body_text).unwrap_or_default();
+    if parsed.get("ok").and_then(|v| v.as_bool()) != Some(true) {
+        anyhow::bail!("sendRichMessage not ok: {body_text}");
+    }
+    Ok(())
+}
+
+/// Send the full transcript to the owner's DM with the bot via `sendRichMessage`,
+/// falling back to chunked standard MarkdownV2 messages if `sendRichMessage` fails.
+async fn send_full_transcript_to_owner_dm(
+    api: &Bot,
+    owner_chat_id: i64,
+    dur_display: &str,
+    elapsed_secs: &str,
+    body: &str,
+    trace_id: u64,
+) -> bool {
+    let single_title = tf(
+        "business_asr.rich_title",
+        &[("duration", dur_display), ("elapsed", elapsed_secs)],
+    );
+    let pages = build_rich_transcript_pages(
+        &single_title,
+        |part, total| {
+            tf(
+                "business_asr.rich_part_title",
+                &[
+                    ("part", &part.to_string()),
+                    ("total", &total.to_string()),
+                    ("duration", dur_display),
+                    ("elapsed", elapsed_secs),
+                ],
+            )
+        },
+        body,
+    );
+
+    log_ev!(
+        "business_asr",
+        trace_id,
+        "rich_dm_start",
+        "pages" => pages.len(),
+        "chars" => body.chars().count()
+    );
+
+    let mut all_ok = true;
+    for (idx, blocks) in pages.into_iter().enumerate() {
+        if let Err(e) = send_rich_message_dm(owner_chat_id, blocks).await {
+            log_ev!(
+                "business_asr",
+                trace_id,
+                "rich_dm_fail",
+                "page" => idx + 1,
+                "err" => e.to_string()
+            );
+            all_ok = false;
+            break;
+        }
+    }
+
+    if all_ok {
+        log_ev!("business_asr", trace_id, "rich_dm_done", "=>" => "ok");
+        return true;
+    }
+
+    // Fallback: send chunked standard MarkdownV2 messages so the full text is never lost.
+    log_ev!("business_asr", trace_id, "rich_dm_fallback_enter", "=>" => "start");
+    let mut chunk = String::new();
+    let mut chunk_utf16 = 0usize;
+    let mut sent_any = false;
+    let mut fallback_ok = true;
+
+    for raw_line in body.lines() {
+        let sub_lines = if raw_line.chars().count() > 1800 {
+            split_long_line(raw_line, 1800)
+        } else {
+            vec![raw_line.to_string()]
+        };
+        for line in sub_lines {
+            let escaped = md_escape(&line);
+            let add_units = escaped.encode_utf16().count() + 1;
+            if chunk_utf16 > 0 && chunk_utf16 + add_units > TELEGRAM_MAX_UTF16_LEN {
+                let rendered = apply_premium_to_md(&chunk);
+                let params = SendMessageParams::builder()
+                    .chat_id(owner_chat_id)
+                    .text(rendered)
+                    .parse_mode(ParseMode::MarkdownV2)
+                    .build();
+                if api.send_message(&params).await.is_err() {
+                    fallback_ok = false;
+                    break;
+                }
+                sent_any = true;
+                chunk.clear();
+                chunk_utf16 = 0;
+            }
+            if !chunk.is_empty() {
+                chunk.push('\n');
+                chunk_utf16 += 1;
+            }
+            chunk.push_str(&escaped);
+            chunk_utf16 += escaped.encode_utf16().count();
+        }
+        if !fallback_ok {
+            break;
+        }
+    }
+    if fallback_ok && !chunk.is_empty() {
+        let rendered = apply_premium_to_md(&chunk);
+        let params = SendMessageParams::builder()
+            .chat_id(owner_chat_id)
+            .text(rendered)
+            .parse_mode(ParseMode::MarkdownV2)
+            .build();
+        if api.send_message(&params).await.is_ok() {
+            sent_any = true;
+        } else {
+            fallback_ok = false;
+        }
+    }
+    log_ev!(
+        "business_asr",
+        trace_id,
+        "rich_dm_fallback_done",
+        "ok" => (fallback_ok && sent_any)
+    );
+    fallback_ok && sent_any
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn run_business_asr_pipeline(
     api: Bot,
     conn_id: Option<String>,
     chat_id: i64,
+    owner_chat_id: i64,
     status_msg_id: i32,
     owner_user_id: i64,
     media: GuestAudioMedia,
@@ -631,7 +935,27 @@ async fn run_business_asr_pipeline(
             ("elapsed", &md_escape(&elapsed_secs)),
         ],
     );
-    let final_md = truncate_for_telegram_md(&header, &body, &t("guest_asr.truncated_notice"));
+    let truncated = is_transcript_truncated(&header, &body);
+    let dm_sent = if truncated {
+        send_full_transcript_to_owner_dm(
+            &api,
+            owner_chat_id,
+            &dur_display,
+            &elapsed_secs,
+            &body,
+            trace_id,
+        )
+        .await
+    } else {
+        false
+    };
+
+    let notice_key = if dm_sent {
+        "business_asr.sent_full_to_dm"
+    } else {
+        "guest_asr.truncated_notice"
+    };
+    let final_md = truncate_for_telegram_md(&header, &body, &t(notice_key));
 
     let edited = edit_business_md(&api, &conn_id, chat_id, status_msg_id, &final_md).await;
     log_ev!(
@@ -639,6 +963,8 @@ async fn run_business_asr_pipeline(
         trace_id,
         "transcribe_done",
         "edited" => edited,
+        "truncated" => truncated,
+        "dm_sent" => dm_sent,
         "chars" => body.chars().count(),
         "segments" => transcript.segments.len()
     );
@@ -664,5 +990,61 @@ mod tests {
         assert!(is_business_reply_trigger(Some("@rostam_robot"), "Rostam_robot"));
         assert!(!is_business_reply_trigger(Some("سلام چطوری"), "Rostam_robot"));
         assert!(!is_business_reply_trigger(None, "Rostam_robot"));
+    }
+
+    #[test]
+    fn test_is_transcript_truncated() {
+        let header = "🎙 *متن صوتی* \\(`01:00` \\| `1\\.0s`\\)\n\n";
+        assert!(!is_transcript_truncated(header, "سلام دنیا"));
+        let long = "[00:00] ".to_string() + &"کلمه ".repeat(1500);
+        assert!(is_transcript_truncated(header, &long));
+    }
+
+    #[test]
+    fn test_build_rich_transcript_pages_single_and_multi() {
+        // ~26,743 chars (26:42 audio) should fit in a single Bot API 10.3 Rich Message (< 30,000 chars).
+        let line = "[00:00 - 00:15] این یک متن نمونه برای تست پیام طولانی تلگرام است.\n";
+        let body_26k = line.repeat(400);
+        assert!(body_26k.chars().count() > 24_000 && body_26k.chars().count() < 28_000);
+        let pages = build_rich_transcript_pages(
+            "🎙 متن کامل صوت (26:42 | 211.2s)",
+            |p, t| format!("بخش {p}/{t}"),
+            &body_26k,
+        );
+        assert_eq!(pages.len(), 1);
+        assert_eq!(pages[0][0]["type"], "heading");
+        assert_eq!(pages[0][0]["size"], 2);
+        assert_eq!(pages[0][1]["type"], "paragraph");
+        let total_chars: usize = pages[0]
+            .iter()
+            .filter_map(|b| b["text"].as_str())
+            .map(|s| s.chars().count())
+            .sum();
+        assert!(total_chars <= RICH_MESSAGE_MAX_CHARS);
+
+        // ~65,000 chars should split cleanly across multiple Rich Messages, each <= 30,000 chars.
+        let body_65k = line.repeat(1000);
+        let multi = build_rich_transcript_pages(
+            "🎙 متن کامل صوت",
+            |p, t| format!("بخش {p}/{t}"),
+            &body_65k,
+        );
+        assert!(multi.len() >= 3);
+        for (i, page) in multi.iter().enumerate() {
+            assert_eq!(page[0]["type"], "heading");
+            assert_eq!(page[0]["size"], 2);
+            assert!(
+                page[0]["text"]
+                    .as_str()
+                    .unwrap()
+                    .contains(&format!("بخش {}/{}", i + 1, multi.len()))
+            );
+            let chars: usize = page
+                .iter()
+                .filter_map(|b| b["text"].as_str())
+                .map(|s| s.chars().count())
+                .sum();
+            assert!(chars <= RICH_MESSAGE_MAX_CHARS);
+        }
     }
 }
