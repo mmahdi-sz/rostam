@@ -124,14 +124,11 @@ pub async fn release_cpu(cores: Vec<i32>, trace_id: u64) {
     log_ev!("gwm", trace_id, "cpu_released", "cores" => format!("{cores:?}"), "=>" => if r.is_ok() { "ok" } else { "fail" });
 }
 
-/// Pin the *calling* OS thread to `cores`. Must be called from inside the
-/// `spawn_blocking` task that will actually run inference — pinning any
-/// other thread (e.g. the async task that awaited it) has no effect here.
-pub fn pin_current_thread(cores: &[i32], trace_id: u64) {
+#[cfg(target_os = "linux")]
+fn set_affinity_for_pid(pid: libc::pid_t, cores: &[i32], trace_id: u64) {
     if cores.is_empty() {
         return;
     }
-    #[cfg(target_os = "linux")]
     unsafe {
         let mut set: libc::cpu_set_t = std::mem::zeroed();
         for &c in cores {
@@ -139,13 +136,36 @@ pub fn pin_current_thread(cores: &[i32], trace_id: u64) {
                 libc::CPU_SET(c as usize, &mut set);
             }
         }
-        // pid=0 => calling thread (Linux-specific semantics of sched_setaffinity).
-        let ret = libc::sched_setaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &set);
-        log_ev!("gwm", trace_id, "pin_affinity", "cores" => format!("{cores:?}"), "ret" => ret);
+        let ret = libc::sched_setaffinity(pid, std::mem::size_of::<libc::cpu_set_t>(), &set);
+        log_ev!("gwm", trace_id, "pin_affinity", "pid" => pid, "cores" => format!("{cores:?}"), "ret" => ret);
     }
+}
+
+/// Pin the *calling* OS thread to `cores`. Must be called from inside the
+/// `spawn_blocking` task that will actually run inference — pinning any
+/// other thread (e.g. the async task that awaited it) has no effect here.
+pub fn pin_current_thread(cores: &[i32], trace_id: u64) {
+    #[cfg(target_os = "linux")]
+    // pid=0 => calling thread (Linux-specific semantics of sched_setaffinity).
+    set_affinity_for_pid(0, cores, trace_id);
     #[cfg(not(target_os = "linux"))]
     {
         let _ = (cores, trace_id);
+    }
+}
+
+/// Pin an external child process to `cores` without modifying the caller thread's affinity.
+pub fn pin_pid(pid: u32, cores: &[i32], trace_id: u64) {
+    if pid == 0 || cores.is_empty() {
+        return;
+    }
+    #[cfg(target_os = "linux")]
+    if let Ok(pid_t) = libc::pid_t::try_from(pid) {
+        set_affinity_for_pid(pid_t, cores, trace_id);
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (pid, cores, trace_id);
     }
 }
 
@@ -157,5 +177,53 @@ mod tests {
         let big: Vec<u8> = vec![7u8; 8 << 20];
         drop(big);
         super::trim_memory();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn test_pin_pid_does_not_mutate_caller_affinity() {
+        let mut before: libc::cpu_set_t = unsafe { std::mem::zeroed() };
+        let rc = unsafe {
+            libc::sched_getaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &mut before)
+        };
+        assert_eq!(rc, 0);
+
+        let mut child = std::process::Command::new("sleep")
+            .arg("0.5")
+            .spawn()
+            .expect("spawn sleep");
+        super::pin_pid(child.id(), &[0], 0);
+
+        let mut child_mask: libc::cpu_set_t = unsafe { std::mem::zeroed() };
+        let rc_child = unsafe {
+            libc::sched_getaffinity(
+                child.id() as libc::pid_t,
+                std::mem::size_of::<libc::cpu_set_t>(),
+                &mut child_mask,
+            )
+        };
+        let _ = child.kill();
+        let _ = child.wait();
+        assert_eq!(rc_child, 0);
+        assert!(unsafe { libc::CPU_ISSET(0, &child_mask) });
+
+        let mut after: libc::cpu_set_t = unsafe { std::mem::zeroed() };
+        let rc_after = unsafe {
+            libc::sched_getaffinity(0, std::mem::size_of::<libc::cpu_set_t>(), &mut after)
+        };
+        assert_eq!(rc_after, 0);
+        let before_bytes = unsafe {
+            std::slice::from_raw_parts(
+                (&before as *const libc::cpu_set_t).cast::<u8>(),
+                std::mem::size_of::<libc::cpu_set_t>(),
+            )
+        };
+        let after_bytes = unsafe {
+            std::slice::from_raw_parts(
+                (&after as *const libc::cpu_set_t).cast::<u8>(),
+                std::mem::size_of::<libc::cpu_set_t>(),
+            )
+        };
+        assert_eq!(before_bytes, after_bytes);
     }
 }

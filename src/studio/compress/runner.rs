@@ -11,7 +11,8 @@ use frankenstein::{
 };
 
 use super::calc::{
-    calculate_target_bitrate_kbps, calculate_target_dimensions, compute_vmaf_score, format_eta_hms,
+    VMAF_TIMEOUT, calculate_target_bitrate_kbps, calculate_target_dimensions,
+    compute_vmaf_score_cancellable, format_eta_hms,
 };
 use super::session::{CompressSession, clear_session};
 use super::ui::send_compress_prompt_new_msg;
@@ -409,11 +410,11 @@ pub async fn start_compression_job(
 
         stop_ticker.store(true, Ordering::Relaxed);
         let _ = ticker_task.await;
-        cpu_guard.release().await;
 
         let compress_secs = job_start.elapsed().as_secs();
 
-        if cancel_flag.load(Ordering::Relaxed) {
+        if cancel_flag.load(Ordering::SeqCst) {
+            cpu_guard.release().await;
             clear_session(user_id).await;
             let _ =
                 crate::bot::send_text_md(&api, chat_id, &t("studio.compress.job_cancelled")).await;
@@ -424,6 +425,7 @@ pub async fn start_compression_job(
         let ffmpeg_ok = matches!(run_res, Ok(Ok(true)));
 
         if !ffmpeg_ok || !output_file.exists() {
+            cpu_guard.release().await;
             log_ev!("studio_compress", trace_id, "ffmpeg_failed", "=>" => "fail");
 
             let _ = crate::bot::send_text_md(
@@ -453,13 +455,44 @@ pub async fn start_compression_job(
             0
         };
 
-        let vmaf_score = compute_vmaf_score(
-            &output_file,
-            &input_file,
-            session.orig_w,
-            session.orig_h,
-            &threads_arg,
-        );
+        log_ev!("studio_compress", trace_id, "vmaf_start", "threads" => &threads_arg);
+        let vmaf_score = {
+            let out_cl = output_file.clone();
+            let in_cl = input_file.clone();
+            let orig_w = session.orig_w;
+            let orig_h = session.orig_h;
+            let threads_cl = threads_arg.clone();
+            let cores_cl = cpu_guard.cores().to_vec();
+            let cancel_cl = cancel_flag.clone();
+            tokio::task::spawn_blocking(move || {
+                let score = compute_vmaf_score_cancellable(
+                    &out_cl,
+                    &in_cl,
+                    orig_w,
+                    orig_h,
+                    &threads_cl,
+                    &cores_cl,
+                    trace_id,
+                    &cancel_cl,
+                    VMAF_TIMEOUT,
+                );
+                trim_memory();
+                score
+            })
+            .await
+            .unwrap_or_else(|_| "N/A".to_string())
+        };
+        log_ev!("studio_compress", trace_id, "vmaf_done", "score" => &vmaf_score);
+
+        cpu_guard.release().await;
+
+        if cancel_flag.load(Ordering::SeqCst) {
+            clear_session(user_id).await;
+            let _ =
+                crate::bot::send_text_md(&api, chat_id, &t("studio.compress.job_cancelled")).await;
+            crate::studio::send_studio_menu_new_msg(&api, chat_id, user_id, &flow_manager).await;
+            return;
+        }
 
         let mut parts = vec![output_file.clone()];
         if output_len > MAX_UPLOAD_BYTES {

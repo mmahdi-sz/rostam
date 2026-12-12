@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)  
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## [2.13.1] - 2026-12-12
+
+### Fixed
+- Move `studio::compress` VMAF evaluation (`compute_vmaf_score_cancellable`) off Tokio async worker threads into `spawn_blocking` while holding the CPU Broker lease, with concurrent `stderr` pipe draining, `cancel_flag` polling, and a 300s timeout (`VMAF_TIMEOUT`) so `ffmpeg libvmaf` cannot stall or starve the async runtime.
+- Pin `yt-dlp` subprocesses by child PID (`moebius::cpu::pin_pid`) in `spotify::handle::run_yt_dlp_audio` and `soundcloud::handle::download_soundcloud_audio` instead of calling `pin_current_thread` on `tokio-rt-worker` threads.
+- Spawn per-connection tasks with 5s I/O timeouts in `health::serve` so stalled `/health` or `/metrics` clients cannot block subsequent probes, and offload periodic `trim_memory()` ticks in `app::run` to `spawn_blocking`.
+
 ## [2.13.0] - 2026-12-12
 
 ### Added

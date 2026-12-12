@@ -108,7 +108,7 @@ pub async fn run() -> anyhow::Result<()> {
         let mut interval = tokio::time::interval(std::time::Duration::from_secs(180));
         loop {
             interval.tick().await;
-            crate::moebius::cpu::trim_memory();
+            let _ = tokio::task::spawn_blocking(crate::moebius::cpu::trim_memory).await;
         }
     });
 

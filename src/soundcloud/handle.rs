@@ -336,8 +336,7 @@ pub async fn download_soundcloud_audio(
     cancel_flag: &std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> anyhow::Result<PathBuf> {
     let mut cpu_guard = CpuBrokerGuard::acquire(user_id, trace_id, "sc").await;
-    let cores = cpu_guard.cores();
-    crate::moebius::cpu::pin_current_thread(cores, trace_id);
+    let cores = cpu_guard.cores().to_vec();
     log_ev!("sc", trace_id, "cpu_acquired", "cores" => format!("{:?}", cores));
 
     let output_template = job_dir.join(format!("{stem}.%(ext)s"));
@@ -365,6 +364,9 @@ pub async fn download_soundcloud_audio(
             return Err(anyhow::anyhow!("Failed to spawn yt-dlp: {e}"));
         }
     };
+    if let Some(pid) = child.id() {
+        crate::moebius::cpu::pin_pid(pid, &cores, trace_id);
+    }
 
     let dl_result = loop {
         if cancel_flag.load(Ordering::Relaxed) {
