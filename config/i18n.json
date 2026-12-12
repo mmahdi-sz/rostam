@@ -1458,6 +1458,8 @@
     "asr_menu": {
       "title": "🎙 *تنظیمات حذف نویز پیش از تبدیل صدا به متن \\(ASR\\)*\n\nمدل فعال فعلی: *{current}*\n\nروی هر مدل بزنید تا فعال \\(سبز\\) شود\\. در تبدیل ویس با شنوا \\(حالت بیزینس و مهمان\\) ابتدا ویس با مدل انتخابی پاکسازی می‌شود\\.",
       "model_none": "بدون حذف نویز (سریع)",
+      "model_dfn3": "DeepFilterNet3 (سریع)",
+      "model_dfn3_ll": "DeepFilterNet3-LL (دقیق)",
       "model_dpdfnet4": "DPDFNet4 (پیشنهادی)",
       "model_dpdfnet2_hr": "DPDFNet2 48kHz",
       "model_inworld_rt": "Inworld Realtime",
@@ -2923,6 +2925,8 @@
     "asr_menu": {
       "title": "🎙 *ASR Pre\\-Denoise Settings*\n\nActive model: *{current}*\n\nTap any model to enable it \\(green\\)\\. Voice notes sent for Shenava transcription will be denoised with the selected model first\\.",
       "model_none": "No Denoise (Fast)",
+      "model_dfn3": "DeepFilterNet3 (Fast)",
+      "model_dfn3_ll": "DeepFilterNet3-LL (Strong)",
       "model_dpdfnet4": "DPDFNet4 (Recommended)",
       "model_dpdfnet2_hr": "DPDFNet2 48kHz",
       "model_inworld_rt": "Inworld Realtime",
@@ -4388,6 +4392,8 @@
     "asr_menu": {
       "title": "🎙 *Impostazioni Riduzione Rumore ASR*\n\nModello attivo: *{current}*\n\nTocca un modello per attivarlo \\(verde\\)\\. I vocali inviati a Shenava verranno puliti prima della trascrizione\\.",
       "model_none": "Senza Denoise (Veloce)",
+      "model_dfn3": "DeepFilterNet3 (Veloce)",
+      "model_dfn3_ll": "DeepFilterNet3-LL (Forte)",
       "model_dpdfnet4": "DPDFNet4 (Consigliato)",
       "model_dpdfnet2_hr": "DPDFNet2 48kHz",
       "model_inworld_rt": "Inworld Realtime",
@@ -5853,6 +5859,8 @@
     "asr_menu": {
       "title": "🎙 *Настройки шумоподавления ASR*\n\nАктивная модель: *{current}*\n\nНажмите на модель, чтобы включить её \\(зелёная\\)\\. Голосовые сообщения перед расшифровкой в Shenava будут очищаться выбранной моделью\\.",
       "model_none": "Без шумоподавления (Быстро)",
+      "model_dfn3": "DeepFilterNet3 (Быстрый)",
+      "model_dfn3_ll": "DeepFilterNet3-LL (Точный)",
       "model_dpdfnet4": "DPDFNet4 (Рекомендуется)",
       "model_dpdfnet2_hr": "DPDFNet2 48kHz",
       "model_inworld_rt": "Inworld Realtime",

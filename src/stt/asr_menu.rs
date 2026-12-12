@@ -22,6 +22,8 @@ pub const CB_ASR_MAIN_MENU: &str = "asr:main_menu";
 pub enum DenoiseChoice {
     #[default]
     None,
+    Dfn3,
+    Dfn3Ll,
     Dpdfnet4,
     Dpdfnet2Hr,
     InworldRealtime,
@@ -32,6 +34,8 @@ impl DenoiseChoice {
     pub fn as_key(self) -> &'static str {
         match self {
             Self::None => "none",
+            Self::Dfn3 => "dfn3",
+            Self::Dfn3Ll => "dfn3-ll",
             Self::Dpdfnet4 => "dpdfnet4",
             Self::Dpdfnet2Hr => "dpdfnet2-48khz-hr",
             Self::InworldRealtime => "inworld-realtime",
@@ -42,6 +46,8 @@ impl DenoiseChoice {
     pub fn from_key(key: &str) -> Option<Self> {
         match key {
             "none" => Some(Self::None),
+            "dfn3" => Some(Self::Dfn3),
+            "dfn3-ll" => Some(Self::Dfn3Ll),
             "dpdfnet4" => Some(Self::Dpdfnet4),
             "dpdfnet2-48khz-hr" => Some(Self::Dpdfnet2Hr),
             "inworld-realtime" => Some(Self::InworldRealtime),
@@ -50,7 +56,7 @@ impl DenoiseChoice {
         }
     }
 
-    /// Model ID to pass to `POST /v1/audio/denoise`, or `None` when disabled.
+    /// Model ID to pass to Pardis Studio (`denoise_model`), or `None` when disabled.
     pub fn model_id(self) -> Option<&'static str> {
         match self {
             Self::None => None,
@@ -61,6 +67,8 @@ impl DenoiseChoice {
     pub fn label(self) -> String {
         match self {
             Self::None => t("asr_menu.model_none"),
+            Self::Dfn3 => t("asr_menu.model_dfn3"),
+            Self::Dfn3Ll => t("asr_menu.model_dfn3_ll"),
             Self::Dpdfnet4 => t("asr_menu.model_dpdfnet4"),
             Self::Dpdfnet2Hr => t("asr_menu.model_dpdfnet2_hr"),
             Self::InworldRealtime => t("asr_menu.model_inworld_rt"),
@@ -97,6 +105,10 @@ pub fn asr_settings_keyboard(selected: DenoiseChoice) -> InlineKeyboardMarkup {
     InlineKeyboardMarkup::builder()
         .inline_keyboard(vec![
             vec![toggle_btn(DenoiseChoice::None, selected)],
+            vec![
+                toggle_btn(DenoiseChoice::Dfn3, selected),
+                toggle_btn(DenoiseChoice::Dfn3Ll, selected),
+            ],
             vec![
                 toggle_btn(DenoiseChoice::Dpdfnet4, selected),
                 toggle_btn(DenoiseChoice::Dpdfnet2Hr, selected),
@@ -216,6 +228,8 @@ mod tests {
     fn test_denoise_choice_roundtrip() {
         for choice in [
             DenoiseChoice::None,
+            DenoiseChoice::Dfn3,
+            DenoiseChoice::Dfn3Ll,
             DenoiseChoice::Dpdfnet4,
             DenoiseChoice::Dpdfnet2Hr,
             DenoiseChoice::InworldRealtime,
@@ -224,6 +238,8 @@ mod tests {
             assert_eq!(DenoiseChoice::from_key(choice.as_key()), Some(choice));
         }
         assert_eq!(DenoiseChoice::None.model_id(), None);
+        assert_eq!(DenoiseChoice::Dfn3.model_id(), Some("dfn3"));
+        assert_eq!(DenoiseChoice::Dfn3Ll.model_id(), Some("dfn3-ll"));
         assert_eq!(DenoiseChoice::Dpdfnet4.model_id(), Some("dpdfnet4"));
     }
 

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)  
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## [2.13.0] - 2026-12-12
+
+### Added
+- Add `DeepFilterNet3` (`dfn3`, fast Q8PC) and `DeepFilterNet3-LL` (`dfn3-ll`, strong Q8PC) inline toggle buttons to the `/asr` denoise settings menu across all 4 languages (`fa`, `en`, `it`, `ru`), keeping default `None` for new users.
+
+### Changed
+- Upgrade `stt::pardis::transcribe_file_with_denoise` to use Pardis Studio's single-upload `POST /v1/audio/transcriptions` with optional `denoise_model` (`denoise_atten_lim_db=12`, `denoise_pf_beta=0` for `dfn3`/`dfn3-ll`), avoiding double HTTP uploads and 64 MiB intermediate WAV limits, with a single raw-audio retry only on classified `denoise_failed` / `denoise_unavailable` errors.
+
 ## [2.12.2] - 2026-12-12
 
 ### Fixed
