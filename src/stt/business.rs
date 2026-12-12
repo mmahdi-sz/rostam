@@ -31,6 +31,7 @@ const BUSINESS_QUOTA_WINDOW_SECS: i64 = 365 * 86_400;
 const TELEGRAM_MAX_UTF16_LEN: usize = 4000;
 const RICH_MESSAGE_MAX_CHARS: usize = 30_000;
 const RICH_PARAGRAPH_MAX_CHARS: usize = 2_000;
+pub const MAX_BUSINESS_VOICE_DURATION_SECS: u32 = 600;
 
 #[derive(Debug, Clone)]
 pub struct BusinessConnInfo {
@@ -51,60 +52,29 @@ pub fn cancel_business_job(owner_user_id: i64) -> bool {
     ACTIVE_BUSINESS_ASR_JOBS.cancel(&owner_user_id)
 }
 
-/// Extract voice, video_note, audio, or audio document directly from a message.
+/// Returns true when a voice message duration is within the 10-minute (600s) limit.
+pub fn is_voice_within_duration_limit(duration_secs: u32) -> bool {
+    duration_secs <= MAX_BUSINESS_VOICE_DURATION_SECS
+}
+
+/// Extract ONLY Telegram voice messages (`msg.voice`, Ogg/Opus `.oga`/`.ogg`) from a message.
+/// Non-voice audio files (`msg.audio`), video notes (`msg.video_note`), and documents are ignored.
 pub fn extract_message_audio(msg: &Message) -> Option<GuestAudioMedia> {
-    if let Some(voice) = &msg.voice {
-        return Some(GuestAudioMedia {
-            file_id: voice.file_id.clone(),
-            duration_secs: Some(voice.duration),
-            file_ext: "ogg".to_string(),
-        });
-    }
-    if let Some(vn) = &msg.video_note {
-        return Some(GuestAudioMedia {
-            file_id: vn.file_id.clone(),
-            duration_secs: Some(vn.duration),
-            file_ext: "mp4".to_string(),
-        });
-    }
-    if let Some(audio) = &msg.audio {
-        let ext = audio
-            .file_name
-            .as_deref()
-            .and_then(|n| std::path::Path::new(n).extension())
-            .and_then(|e| e.to_str())
-            .filter(|e| !e.is_empty() && e.len() <= 8)
-            .unwrap_or("mp3")
-            .to_string();
-        return Some(GuestAudioMedia {
-            file_id: audio.file_id.clone(),
-            duration_secs: Some(audio.duration),
-            file_ext: ext,
-        });
-    }
-    if let Some(doc) = &msg.document {
-        if doc
-            .mime_type
-            .as_deref()
-            .map(|m| m.starts_with("audio/"))
-            .unwrap_or(false)
-        {
-            let ext = doc
-                .file_name
-                .as_deref()
-                .and_then(|n| std::path::Path::new(n).extension())
-                .and_then(|e| e.to_str())
-                .filter(|e| !e.is_empty() && e.len() <= 8)
-                .unwrap_or("ogg")
-                .to_string();
-            return Some(GuestAudioMedia {
-                file_id: doc.file_id.clone(),
-                duration_secs: None,
-                file_ext: ext,
-            });
+    let voice = msg.voice.as_ref()?;
+    if let Some(mime) = voice.mime_type.as_deref() {
+        let lower = mime.to_ascii_lowercase();
+        let allowed = lower.starts_with("audio/ogg")
+            || lower.starts_with("audio/opus")
+            || lower.starts_with("audio/oga");
+        if !allowed {
+            return None;
         }
     }
-    None
+    Some(GuestAudioMedia {
+        file_id: voice.file_id.clone(),
+        duration_secs: Some(voice.duration),
+        file_ext: "oga".to_string(),
+    })
 }
 
 /// Returns true when the owner's reply text is a manual transcription trigger.
@@ -238,6 +208,52 @@ pub async fn handle_business_message(
         log_actor!("business_asr", trace_id, u, "trigger" => trigger_kind);
     } else {
         log_actor_id!("business_asr", trace_id, conn_info.owner_user_id, "trigger" => trigger_kind);
+    }
+
+    // Enforce 10-minute (600s) voice limit before downloading.
+    if let Some(dur) = media.duration_secs {
+        if !is_voice_within_duration_limit(dur) {
+            log_ev!(
+                "business_asr",
+                trace_id,
+                "duration_limit_exceeded",
+                "secs" => dur,
+                "max" => MAX_BUSINESS_VOICE_DURATION_SECS,
+                "=>" => "blocked"
+            );
+            if is_owner {
+                let target_chat_id = if conn_info.can_reply {
+                    msg.chat.id
+                } else {
+                    conn_info.owner_chat_id
+                };
+                let delivery_conn_id = if conn_info.can_reply {
+                    Some(conn_id.clone())
+                } else {
+                    None
+                };
+                let reply_params = if conn_info.can_reply {
+                    Some(
+                        ReplyParameters::builder()
+                            .message_id(reply_target_msg_id)
+                            .allow_sending_without_reply(true)
+                            .build(),
+                    )
+                } else {
+                    None
+                };
+                let text = apply_premium_to_md(&t("business_asr.voice_too_long"));
+                let params = SendMessageParams::builder()
+                    .maybe_business_connection_id(delivery_conn_id)
+                    .chat_id(target_chat_id)
+                    .text(text)
+                    .parse_mode(ParseMode::MarkdownV2)
+                    .maybe_reply_parameters(reply_params)
+                    .build();
+                let _ = api.send_message(&params).await;
+            }
+            return Ok(());
+        }
     }
 
     let Some((cancel_flag, job_guard)) = ACTIVE_BUSINESS_ASR_JOBS.try_register(conn_info.owner_user_id)
@@ -732,6 +748,25 @@ async fn run_business_asr_pipeline(
             .unwrap_or(1)
             .max(1)
     };
+    if duration_secs > MAX_BUSINESS_VOICE_DURATION_SECS as i64 {
+        log_ev!(
+            "business_asr",
+            trace_id,
+            "probed_duration_limit_exceeded",
+            "secs" => duration_secs,
+            "max" => MAX_BUSINESS_VOICE_DURATION_SECS,
+            "=>" => "blocked"
+        );
+        edit_business_md(
+            &api,
+            &conn_id,
+            chat_id,
+            status_msg_id,
+            &t("business_asr.voice_too_long"),
+        )
+        .await;
+        return;
+    }
 
     let free_limit = config::guest_asr_free_secs();
     let mut reserved = false;
@@ -981,6 +1016,101 @@ async fn run_business_asr_pipeline(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_voice_only_and_10min_limit() {
+        use frankenstein::types::{Audio, Chat, ChatType, Document, VideoNote, Voice};
+
+        let chat = Chat::builder()
+            .id(1i64)
+            .type_field(ChatType::Private)
+            .build();
+
+        // Voice (audio/ogg) accepted with `.oga` extension.
+        let voice_ok = Message::builder()
+            .message_id(1)
+            .date(0)
+            .chat(chat.clone())
+            .voice(
+                Voice::builder()
+                    .file_id("v1")
+                    .file_unique_id("vu1")
+                    .duration(120u32)
+                    .mime_type("audio/ogg".to_string())
+                    .build(),
+            )
+            .build();
+        let extracted = extract_message_audio(&voice_ok).expect("voice should be accepted");
+        assert_eq!(extracted.file_ext, "oga");
+        assert_eq!(extracted.duration_secs, Some(120));
+
+        // Non-ogg mime on voice rejected.
+        let voice_bad_mime = Message::builder()
+            .message_id(2)
+            .date(0)
+            .chat(chat.clone())
+            .voice(
+                Voice::builder()
+                    .file_id("v2")
+                    .file_unique_id("vu2")
+                    .duration(30u32)
+                    .mime_type("audio/mpeg".to_string())
+                    .build(),
+            )
+            .build();
+        assert!(extract_message_audio(&voice_bad_mime).is_none());
+
+        // Audio (mp3/m4a), VideoNote, and Document rejected.
+        let audio_msg = Message::builder()
+            .message_id(3)
+            .date(0)
+            .chat(chat.clone())
+            .audio(
+                Audio::builder()
+                    .file_id("a1")
+                    .file_unique_id("au1")
+                    .duration(60u32)
+                    .build(),
+            )
+            .build();
+        assert!(extract_message_audio(&audio_msg).is_none());
+
+        let vn_msg = Message::builder()
+            .message_id(4)
+            .date(0)
+            .chat(chat.clone())
+            .video_note(
+                VideoNote::builder()
+                    .file_id("vn1")
+                    .file_unique_id("vnu1")
+                    .length(240u32)
+                    .duration(15u32)
+                    .build(),
+            )
+            .build();
+        assert!(extract_message_audio(&vn_msg).is_none());
+
+        let doc_msg = Message::builder()
+            .message_id(5)
+            .date(0)
+            .chat(chat)
+            .document(
+                Document::builder()
+                    .file_id("d1")
+                    .file_unique_id("du1")
+                    .mime_type("audio/ogg".to_string())
+                    .build(),
+            )
+            .build();
+        assert!(extract_message_audio(&doc_msg).is_none());
+
+        // 10-minute (600s) limit boundary checks.
+        assert!(is_voice_within_duration_limit(0));
+        assert!(is_voice_within_duration_limit(599));
+        assert!(is_voice_within_duration_limit(600));
+        assert!(!is_voice_within_duration_limit(601));
+        assert!(!is_voice_within_duration_limit(1602));
+    }
 
     #[test]
     fn test_is_business_reply_trigger() {

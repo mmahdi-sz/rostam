@@ -62,62 +62,27 @@ pub fn is_empty_guest_mention(text: Option<&str>, bot_username: &str) -> bool {
     false
 }
 
-/// Extract voice, audio, video_note, or audio document from a replied-to message.
+/// Extract ONLY Telegram voice messages (`reply.voice`, Ogg/Opus `.oga`/`.ogg`) within 10 minutes.
 pub fn extract_reply_audio(msg: &Message) -> Option<GuestAudioMedia> {
     let reply = msg.reply_to_message.as_deref()?;
-
-    if let Some(voice) = &reply.voice {
-        return Some(GuestAudioMedia {
-            file_id: voice.file_id.clone(),
-            duration_secs: Some(voice.duration),
-            file_ext: "ogg".to_string(),
-        });
-    }
-    if let Some(audio) = &reply.audio {
-        let ext = audio
-            .file_name
-            .as_deref()
-            .and_then(|n| std::path::Path::new(n).extension())
-            .and_then(|e| e.to_str())
-            .filter(|e| !e.is_empty() && e.len() <= 8)
-            .unwrap_or("mp3")
-            .to_string();
-        return Some(GuestAudioMedia {
-            file_id: audio.file_id.clone(),
-            duration_secs: Some(audio.duration),
-            file_ext: ext,
-        });
-    }
-    if let Some(vn) = &reply.video_note {
-        return Some(GuestAudioMedia {
-            file_id: vn.file_id.clone(),
-            duration_secs: Some(vn.duration),
-            file_ext: "mp4".to_string(),
-        });
-    }
-    if let Some(doc) = &reply.document {
-        if doc
-            .mime_type
-            .as_deref()
-            .map(|m| m.starts_with("audio/"))
-            .unwrap_or(false)
-        {
-            let ext = doc
-                .file_name
-                .as_deref()
-                .and_then(|n| std::path::Path::new(n).extension())
-                .and_then(|e| e.to_str())
-                .filter(|e| !e.is_empty() && e.len() <= 8)
-                .unwrap_or("ogg")
-                .to_string();
-            return Some(GuestAudioMedia {
-                file_id: doc.file_id.clone(),
-                duration_secs: None,
-                file_ext: ext,
-            });
+    let voice = reply.voice.as_ref()?;
+    if let Some(mime) = voice.mime_type.as_deref() {
+        let lower = mime.to_ascii_lowercase();
+        let allowed = lower.starts_with("audio/ogg")
+            || lower.starts_with("audio/opus")
+            || lower.starts_with("audio/oga");
+        if !allowed {
+            return None;
         }
     }
-    None
+    if voice.duration > crate::stt::business::MAX_BUSINESS_VOICE_DURATION_SECS {
+        return None;
+    }
+    Some(GuestAudioMedia {
+        file_id: voice.file_id.clone(),
+        duration_secs: Some(voice.duration),
+        file_ext: "oga".to_string(),
+    })
 }
 
 fn guest_cancel_keyboard(user_id: i64) -> InlineKeyboardMarkup {

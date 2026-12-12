@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)  
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## [2.12.1] - 2026-12-12
+
+### Changed
+- Restrict Telegram Business and Guest Mode ASR (`stt::business`, `stt::guest`) to accept only Telegram Voice messages (`msg.voice`, Ogg/Opus `.oga`/`.ogg`) and enforce a 10-minute (`600s`) maximum duration both pre-download and post-download.
+- Reject non-voice `audio`, `video_note`, `document`, and non-Ogg/Opus voice MIME types; add localized `business_asr.voice_too_long` and update `business_asr.connected` across all 4 languages (`fa`, `en`, `it`, `ru`), with boundary unit tests.
+
 ## [2.12.0] - 2026-12-12
 
 ### Added

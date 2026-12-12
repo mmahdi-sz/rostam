@@ -1449,10 +1449,11 @@
       "cancel_not_owner": "فقط کاربری که درخواست را ثبت کرده می‌تواند آن را لغو کند."
     },
     "business_asr": {
-      "connected": "✅ *اتصال بات به اکانت شما فعال شد\\!*\n\n🎙 *۱\\. تبدیل خودکار:* هر ویس یا ویدیو مسیجی که در چت‌های انتخاب‌شده \\(مثلاً غیرمخاطبین\\) برایتان ارسال شود، درجا با تایم‌استمپ تبدیل به متن می‌شود\\.\n💬 *۲\\. تبدیل دستی:* در هر چت خصوصی متصل‌شده، روی ویس یا ویدیو مسیج *Reply* بزنید و یکی از این‌ها را بفرستید: `.` یا `/asr` یا `متن`",
+      "connected": "✅ *اتصال بات به اکانت شما فعال شد\\!*\n\n🎙 *۱\\. تبدیل خودکار:* هر ویس زیر ۱۰ دقیقه که در چت‌های انتخاب‌شده \\(مثلاً غیرمخاطبین\\) برایتان ارسال شود، درجا با تایم‌استمپ تبدیل به متن می‌شود\\.\n💬 *۲\\. تبدیل دستی:* در هر چت خصوصی متصل‌شده، روی ویس زیر ۱۰ دقیقه *Reply* بزنید و یکی از این‌ها را بفرستید: `.` یا `/asr` یا `متن`",
       "sent_full_to_dm": "\n\n_\\.\\.\\. متن کامل به صورت پیام طولانی به پیوی بات ارسال شد 📩_",
       "rich_title": "🎙 متن کامل صوت ({duration} | {elapsed}s)",
-      "rich_part_title": "🎙 متن کامل صوت — بخش {part}/{total} ({duration} | {elapsed}s)"
+      "rich_part_title": "🎙 متن کامل صوت — بخش {part}/{total} ({duration} | {elapsed}s)",
+      "voice_too_long": "⏱ فقط پیام‌های صوتی \\(ویس\\) زیر ۱۰ دقیقه پشتیبانی می‌شوند\\."
     },
     "asr_menu": {
       "title": "🎙 *تنظیمات حذف نویز پیش از تبدیل صدا به متن \\(ASR\\)*\n\nمدل فعال فعلی: *{current}*\n\nروی هر مدل بزنید تا فعال \\(سبز\\) شود\\. در تبدیل ویس با شنوا \\(حالت بیزینس و مهمان\\) ابتدا ویس با مدل انتخابی پاکسازی می‌شود\\.",
@@ -2913,10 +2914,11 @@
       "cancel_not_owner": "Only the user who started this request can cancel it."
     },
     "business_asr": {
-      "connected": "✅ *Bot connected to your Telegram account\\!*\n\n🎙 *1\\. Auto\\-transcribe:* Every incoming voice or video note in your selected chats \\(e\\.g\\. non\\-contacts\\) is transcribed instantly with timestamps\\.\n💬 *2\\. Manual reply:* Reply to any voice or video note in a connected private chat with `.` or `/asr`\\.",
+      "connected": "✅ *Bot connected to your Telegram account\\!*\n\n🎙 *1\\. Auto\\-transcribe:* Every incoming voice message under 10 minutes in your selected chats \\(e\\.g\\. non\\-contacts\\) is transcribed instantly with timestamps\\.\n💬 *2\\. Manual reply:* Reply to any voice message under 10 minutes in a connected private chat with `.` or `/asr`\\.",
       "sent_full_to_dm": "\n\n_\\.\\.\\. full transcript sent to your DM with the bot 📩_",
       "rich_title": "🎙 Full Transcript ({duration} | {elapsed}s)",
-      "rich_part_title": "🎙 Full Transcript — Part {part}/{total} ({duration} | {elapsed}s)"
+      "rich_part_title": "🎙 Full Transcript — Part {part}/{total} ({duration} | {elapsed}s)",
+      "voice_too_long": "⏱ Only voice messages under 10 minutes are supported\\."
     },
     "asr_menu": {
       "title": "🎙 *ASR Pre\\-Denoise Settings*\n\nActive model: *{current}*\n\nTap any model to enable it \\(green\\)\\. Voice notes sent for Shenava transcription will be denoised with the selected model first\\.",
@@ -4377,10 +4379,11 @@
       "cancel_not_owner": "Solo l'utente che ha avviato la richiesta può annullarla."
     },
     "business_asr": {
-      "connected": "✅ *Bot collegato al tuo account Telegram\\!*\n\n🎙 *1\\. Trascrizione automatica:* Ogni vocale o videomessaggio ricevuto nelle chat selezionate \\(es\\. non contatti\\) viene trascritto subito con timestamp\\.\n💬 *2\\. Risposta manuale:* Rispondi a un vocale o videomessaggio in una chat privata collegata con `.` o `/asr`\\.",
+      "connected": "✅ *Bot collegato al tuo account Telegram\\!*\n\n🎙 *1\\. Trascrizione automatica:* Ogni messaggio vocale sotto i 10 minuti ricevuto nelle chat selezionate \\(es\\. non contatti\\) viene trascritto subito con timestamp\\.\n💬 *2\\. Risposta manuale:* Rispondi a un messaggio vocale sotto i 10 minuti in una chat privata collegata con `.` o `/asr`\\.",
       "sent_full_to_dm": "\n\n_\\.\\.\\. trascrizione completa inviata nella chat privata con il bot 📩_",
       "rich_title": "🎙 Trascrizione completa ({duration} | {elapsed}s)",
-      "rich_part_title": "🎙 Trascrizione completa — Parte {part}/{total} ({duration} | {elapsed}s)"
+      "rich_part_title": "🎙 Trascrizione completa — Parte {part}/{total} ({duration} | {elapsed}s)",
+      "voice_too_long": "⏱ Sono supportati solo messaggi vocali sotto i 10 minuti\\."
     },
     "asr_menu": {
       "title": "🎙 *Impostazioni Riduzione Rumore ASR*\n\nModello attivo: *{current}*\n\nTocca un modello per attivarlo \\(verde\\)\\. I vocali inviati a Shenava verranno puliti prima della trascrizione\\.",
@@ -5841,10 +5844,11 @@
       "cancel_not_owner": "Отменить запрос может только пользователь, который его запустил."
     },
     "business_asr": {
-      "connected": "✅ *Бот подключён к вашему аккаунту Telegram\\!*\n\n🎙 *1\\. Авторасшифровка:* Каждое входящее голосовое или видеосообщение в выбранных чатах \\(например, не из контактов\\) мгновенно расшифровывается с таймкодами\\.\n💬 *2\\. Ручной ответ:* Ответьте на голосовое или видеосообщение в подключённом личном чате текстом `.` или `/asr`\\.",
+      "connected": "✅ *Бот подключён к вашему аккаунту Telegram\\!*\n\n🎙 *1\\. Авторасшифровка:* Каждое входящее голосовое сообщение короче 10 минут в выбранных чатах \\(например, не из контактов\\) мгновенно расшифровывается с таймкодами\\.\n💬 *2\\. Ручной ответ:* Ответьте на голосовое сообщение короче 10 минут в подключённом личном чате текстом `.` или `/asr`\\.",
       "sent_full_to_dm": "\n\n_\\.\\.\\. полная расшифровка отправлена в личный чат с ботом 📩_",
       "rich_title": "🎙 Полная расшифровка ({duration} | {elapsed}s)",
-      "rich_part_title": "🎙 Полная расшифровка — Часть {part}/{total} ({duration} | {elapsed}s)"
+      "rich_part_title": "🎙 Полная расшифровка — Часть {part}/{total} ({duration} | {elapsed}s)",
+      "voice_too_long": "⏱ Поддерживаются только голосовые сообщения короче 10 минут\\."
     },
     "asr_menu": {
       "title": "🎙 *Настройки шумоподавления ASR*\n\nАктивная модель: *{current}*\n\nНажмите на модель, чтобы включить её \\(зелёная\\)\\. Голосовые сообщения перед расшифровкой в Shenava будут очищаться выбранной моделью\\.",
