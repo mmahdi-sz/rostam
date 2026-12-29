@@ -170,9 +170,16 @@ pub enum MenuButton {
     Default,
 }
 
+#[apply(apistruct!)]
+#[derive(Eq)]
+pub struct ChatBackground {
+    #[serde(rename = "type")]
+    pub type_field: BackgroundType,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "type", rename_all = "snake_case")]
-pub enum ChatBackground {
+pub enum BackgroundType {
     Fill(BackgroundTypeFill),
     Wallpaper(BackgroundTypeWallpaper),
     Pattern(BackgroundTypePattern),

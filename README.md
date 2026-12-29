@@ -12,32 +12,36 @@ ranked/paywalled UI. Most ML runs **locally** (ONNX via `ort`, CTranslate2 via
 `ct2rs`, Vosk, Piper); the remaining heavy CPU work runs in sidecar services or
 child processes coordinated by a Redis-backed CPU broker.
 
-Current release: **2.1.2** (see [CHANGELOG.md](CHANGELOG.md) — `Cargo.toml` stays
-at `0.1.0`, the release version lives in git tags + changelog).
+Release [**2.14.0**](https://github.com/mmahdi-sz/rostam/releases/tag/2.14.0) · [CHANGELOG](CHANGELOG.md) · [GPL-3.0-only](LICENSE)
 
 ---
 
-## 🚀 Quick Start (one-shot installer)
+## 🚀 Lightweight install from a checkout
+
+```bash
+sudo bash install.sh --skip-models --skip-bot-api --skip-firefox
+```
+
+This skips the model downloads and vocal separation engine. The CPU broker,
+FFmpeg and the required Vosk library are still installed. Local transcription,
+translation, vocal separation and image models require the full install.
+Use a fresh host. The installer provisions system services and sets the
+PostgreSQL administrator password to `postgres`.
+
+### Full install
 
 `install.sh` bootstraps a bare Debian/Ubuntu or Arch host end to end: system
 packages, Rust, deno, yt-dlp, ~8 GB of model assets, PostgreSQL + Redis, the
 release build, every sidecar, and the `rostam.service` systemd unit.
 
 ```bash
-sudo bash <(curl -Ls https://raw.githubusercontent.com/mmahdi-sz/rostam/master/install.sh)
-
-# or, from a checkout:
 sudo bash install.sh --dir /opt/rostam --branch master
 ```
 
-Options: `--dir`, `--branch`, `--skip-bot-api`, `--skip-firefox`, `--fresh`.
+Options: `--dir`, `--branch`, `--skip-models`, `--skip-bot-api`, `--skip-firefox`, `--fresh`.
 Env: `ROSTAM_REPO`, `ROSTAM_BRANCH`, `ROSTAM_ASSET_CACHE` (a directory of
 already-downloaded model files, looked up by basename — lets you re-install or
 provision offline without re-fetching the ~8 GB).
-
-There is no Docker image: the crate links `files/runtime/libvosk.so` through
-`build.rs` rpath, embeds `migrations/` at compile time, and drives seven
-sidecar/child processes — a container adds work without removing any.
 
 ---
 

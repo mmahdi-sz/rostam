@@ -4,14 +4,13 @@ import threading
 import unittest
 import urllib.error
 import urllib.request
-from http.server import ThreadingHTTPServer
 
-from scripts.testapi_cpu_broker import BrokerHandler
+from scripts.testapi_cpu_broker import BrokerServer
 
 
 class BrokerFixtureTest(unittest.TestCase):
     def test_contract(self):
-        server = ThreadingHTTPServer(("127.0.0.1", 0), BrokerHandler)
+        server = BrokerServer(("127.0.0.1", 0))
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         base = f"http://127.0.0.1:{server.server_port}"
@@ -23,9 +22,17 @@ class BrokerFixtureTest(unittest.TestCase):
                 cores = json.load(response)["cores"]
                 self.assertEqual(len(cores), 1)
                 self.assertIn(cores[0], os.sched_getaffinity(0))
-            request = urllib.request.Request(base + "/cpu/release", data=b"{}")
+            with urllib.request.urlopen(base + "/cpu/user_cores?user_id=1") as response:
+                self.assertTrue(json.load(response)["is_busy"])
+            with urllib.request.urlopen(base + "/cpu/user_cores?user_id=2") as response:
+                self.assertFalse(json.load(response)["is_busy"])
+            request = urllib.request.Request(
+                base + "/cpu/release", data=json.dumps({"cores": cores}).encode()
+            )
             with urllib.request.urlopen(request) as response:
                 self.assertTrue(json.load(response)["ok"])
+            with urllib.request.urlopen(base + "/cpu/user_cores?user_id=1") as response:
+                self.assertFalse(json.load(response)["is_busy"])
             with self.assertRaises(urllib.error.HTTPError) as error:
                 urllib.request.urlopen(base + "/unknown")
             self.assertEqual(error.exception.code, 404)

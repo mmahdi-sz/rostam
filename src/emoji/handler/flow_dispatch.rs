@@ -206,7 +206,8 @@ pub async fn handle_emoji_flow_message(
         | FlowState::AwaitingStudioExtractVideo
         | FlowState::AwaitingStudioBurnInput { .. }
         | FlowState::AwaitingPkgFile
-        | FlowState::AwaitingPkgConvertChoice { .. } => {
+        | FlowState::AwaitingPkgConvertChoice { .. }
+        | FlowState::AwaitingCdnFile => {
             eprintln!("[emoji_msg trace={trace_id} event=skip] — handled in main");
             false
         }
@@ -257,5 +258,6 @@ fn state_name(state: &FlowState) -> &'static str {
         FlowState::AwaitingStudioBurnInput { .. } => "AwaitingStudioBurnInput",
         FlowState::AwaitingPkgFile => "AwaitingPkgFile",
         FlowState::AwaitingPkgConvertChoice { .. } => "AwaitingPkgConvertChoice",
+        FlowState::AwaitingCdnFile => "AwaitingCdnFile",
     }
 }

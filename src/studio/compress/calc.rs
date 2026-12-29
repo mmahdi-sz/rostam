@@ -197,10 +197,9 @@ pub fn compute_vmaf_score_cancellable(
         return "N/A".to_string();
     }
 
-    let parsed = stderr_handle
+    stderr_handle
         .and_then(|handle| handle.join().ok().flatten())
-        .unwrap_or_else(|| "N/A".to_string());
-    parsed
+        .unwrap_or_else(|| "N/A".to_string())
 }
 
 #[allow(dead_code)]

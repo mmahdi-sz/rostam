@@ -1296,6 +1296,16 @@ echo "✅ Telegram Business ASR tests passed!"
 echo ""
 echo "=== Running /asr Denoise Menu Tests ==="
 
+check_asr_menu_styles() {
+    jq -e --arg method "$1" --arg choice "asr:dn:$2" '
+        any(.outgoing[] | select(._method == $method);
+            [.reply_markup.inline_keyboard[][] | select(.callback_data | startswith("asr:dn:"))] |
+            any(.callback_data == "asr:dn:none") and
+            any(.callback_data == "asr:dn:dpdfnet4") and
+            all(.style == (if .callback_data == $choice then "success" else "danger" end))
+        )' >/dev/null
+}
+
 echo "Testing /test/asr/menu (open menu -> default none is green, others red)"
 RES_ASRM_OPEN=$(curl --fail -s -X POST "$BASE_URL/test/asr/menu" \
     -H "Content-Type: application/json" \
@@ -1303,8 +1313,7 @@ RES_ASRM_OPEN=$(curl --fail -s -X POST "$BASE_URL/test/asr/menu" \
 if [ "$(echo "$RES_ASRM_OPEN" | jq -r '.selected')" != "none" ]; then
     echo "Fail: asr menu default should be none: $RES_ASRM_OPEN"; exit 1
 fi
-if [ "$(echo "$RES_ASRM_OPEN" | jq -r '.outgoing[0].reply_markup.inline_keyboard[0][0].style')" != "success" ] || \
-   [ "$(echo "$RES_ASRM_OPEN" | jq -r '.outgoing[0].reply_markup.inline_keyboard[1][0].style')" != "danger" ]; then
+if ! check_asr_menu_styles sendMessage none <<<"$RES_ASRM_OPEN"; then
     echo "Fail: asr menu initial styles mismatch: $RES_ASRM_OPEN"; exit 1
 fi
 
@@ -1315,7 +1324,7 @@ RES_ASRM_SEL=$(curl --fail -s -X POST "$BASE_URL/test/asr/menu" \
 if [ "$(echo "$RES_ASRM_SEL" | jq -r '.selected')" != "dpdfnet4" ]; then
     echo "Fail: asr menu select dpdfnet4 failed: $RES_ASRM_SEL"; exit 1
 fi
-if ! echo "$RES_ASRM_SEL" | jq -e '.outgoing | map(select(._method == "editMessageText" and .reply_markup.inline_keyboard[1][0].style == "success" and .reply_markup.inline_keyboard[0][0].style == "danger")) | length > 0' >/dev/null; then
+if ! check_asr_menu_styles editMessageText dpdfnet4 <<<"$RES_ASRM_SEL"; then
     echo "Fail: asr menu toggle green/red edit mismatch: $RES_ASRM_SEL"; exit 1
 fi
 

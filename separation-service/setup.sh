@@ -127,11 +127,17 @@ PIP="$VENV/bin/pip"
 say "installing Python requirements (this can take a while)…"
 run_as "$PIP" install --upgrade pip
 run_as "$PIP" install wheel setuptools
-run_as "$PIP" install -r "$SCRIPT_DIR/requirements.txt"
+if [ "${SKIP_MODELS:-0}" = 1 ]; then
+  run_as "$PIP" install -r "$SCRIPT_DIR/requirements-broker.txt"
+else
+  run_as "$PIP" install -r "$SCRIPT_DIR/requirements.txt"
+fi
 ok "Python dependencies installed"
 
 mkdir -p "$MODELS"; chown "$RUN_USER" "$MODELS" 2>/dev/null || true
-if [ -f "$MODEL_FILE" ] && [ "$(stat -c '%s' "$MODEL_FILE")" -gt 1000000 ]; then
+if [ "${SKIP_MODELS:-0}" = 1 ]; then
+  ok "CPU broker only — skipping vocal separation model"
+elif [ -f "$MODEL_FILE" ] && [ "$(stat -c '%s' "$MODEL_FILE")" -gt 1000000 ]; then
   ok "model already present ($(du -h "$MODEL_FILE" | cut -f1)) — skipping download"
 else
   say "downloading Kim_Vocal_2.onnx…"
@@ -185,7 +191,7 @@ UNIT
     case "$body" in
       *'"model_loaded":true'*|*'"model_loaded": true'*)
         ok "model loaded" ;;
-      *) warn "service up but model still loading — first request may wait a few seconds" ;;
+      *) ok "CPU broker ready" ;;
     esac
   else
     warn "no health response yet. Inspect with: journalctl -u ${SERVICE_NAME} -n 100 --no-pager"

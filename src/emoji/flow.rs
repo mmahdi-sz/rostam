@@ -140,6 +140,7 @@ pub enum FlowState {
         file_size: u64,
         src_fmt: crate::pkgconvert::detect::PkgFormat,
     },
+    AwaitingCdnFile,
 }
 
 impl FlowState {
@@ -184,7 +185,8 @@ impl FlowState {
             | Self::AwaitingStudioExtractVideo
             | Self::AwaitingStudioBurnInput { .. }
             | Self::AwaitingPkgFile
-            | Self::AwaitingPkgConvertChoice { .. } => false,
+            | Self::AwaitingPkgConvertChoice { .. }
+            | Self::AwaitingCdnFile => false,
         }
     }
 }

@@ -317,6 +317,11 @@ pub fn tools_keyboard() -> InlineKeyboardMarkup {
                 crate::surge_dl::CB_TOOLS_SURGE,
                 "import",
             )],
+            vec![btn_icon(
+                &t("tools.cdn_button"),
+                crate::bot::constants::CB_TOOLS_CDN,
+                "link",
+            )],
             vec![btn_icon(&t("start.back"), CB_START_PANEL, "back")],
         ])
         .build()

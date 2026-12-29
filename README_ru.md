@@ -13,32 +13,36 @@
 Piper); остальная тяжёлая CPU-работа идёт в сайдкар-сервисах или дочерних
 процессах, которых координирует CPU-брокер на Redis.
 
-Текущий релиз: **2.1.2** (см. [CHANGELOG.md](CHANGELOG.md) — `Cargo.toml`
-остаётся на `0.1.0`, версия релиза живёт в git-тегах и changelog).
+Версия [**2.14.0**](https://github.com/mmahdi-sz/rostam/releases/tag/2.14.0) · [CHANGELOG](CHANGELOG.md) · [GPL-3.0-only](LICENSE)
 
 ---
 
-## 🚀 Быстрый старт (установщик в одну команду)
+## 🚀 Облегчённая установка из каталога репозитория
+
+```bash
+sudo bash install.sh --skip-models --skip-bot-api --skip-firefox
+```
+
+Установщик пропустит модели и движок разделения вокала, но установит
+CPU-брокер, FFmpeg и обязательную библиотеку Vosk. Для локальной транскрипции,
+перевода, разделения вокала и обработки изображений моделями нужна полная установка.
+Используйте чистый сервер. Установщик настраивает системные службы и меняет
+пароль администратора PostgreSQL на `postgres`.
+
+### Полная установка
 
 `install.sh` поднимает чистый хост Debian/Ubuntu или Arch от начала до конца:
 системные пакеты, Rust, deno, yt-dlp, ~8 ГБ моделей, PostgreSQL + Redis,
 release-сборка, все сайдкары и systemd-юнит `rostam.service`.
 
 ```bash
-sudo bash <(curl -Ls https://raw.githubusercontent.com/mmahdi-sz/rostam/master/install.sh)
-
-# или из чекаута:
 sudo bash install.sh --dir /opt/rostam --branch master
 ```
 
-Опции: `--dir`, `--branch`, `--skip-bot-api`, `--skip-firefox`, `--fresh`.
+Опции: `--dir`, `--branch`, `--skip-models`, `--skip-bot-api`, `--skip-firefox`, `--fresh`.
 Переменные: `ROSTAM_REPO`, `ROSTAM_BRANCH`, `ROSTAM_ASSET_CACHE` (каталог уже
 скачанных моделей, поиск по имени файла — позволяет переустановить или
 развернуть офлайн без повторной загрузки ~8 ГБ).
-
-Docker-образа нет: крейт линкует `files/runtime/libvosk.so` через rpath в
-`build.rs`, встраивает `migrations/` на этапе компиляции и управляет семью
-сайдкар/дочерними процессами — контейнер добавляет работу, ничего не убирая.
 
 ---
 

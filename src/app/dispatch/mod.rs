@@ -136,8 +136,7 @@ async fn handle_scoped_update(
             .scope(lang, async move {
                 crate::stt::guest::handle_guest_message(api, *message, database).await
             })
-            .await
-            .map_err(Into::into);
+            .await;
     }
 
     // Inline cancel callback for Guest Mode ASR must work even for first-time guest users

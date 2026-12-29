@@ -402,6 +402,11 @@ pub(super) async fn handle_flow_message(
         return Ok(true);
     }
 
+    if matches!(flow_manager.get(uid), FlowState::AwaitingCdnFile) {
+        crate::cdn::handle_cdn_file(api, message, uid, flow_manager, database).await;
+        return Ok(true);
+    }
+
     if matches!(flow_manager.get(uid), FlowState::AwaitingIpLookupInput) {
         if message.text.is_some() {
             let trace_id = next_trace_id();

@@ -1,5 +1,6 @@
 pub mod admin;
 pub mod ai;
+pub mod cdn;
 pub mod compress;
 pub mod emoji;
 pub mod force_join;

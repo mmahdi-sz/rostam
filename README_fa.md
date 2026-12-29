@@ -12,32 +12,36 @@ dev و `rostam` در پروداکشن) — رابط کاربری به **فارس
 CTranslate2 با `ct2rs`، Vosk، Piper) و بقیه‌ی کار سنگین CPU در سرویس‌های کنار یا
 پروسه‌های فرزند اجرا می‌شود که یک بروکر CPU مبتنی بر Redis آن‌ها را هماهنگ می‌کند.
 
-نسخه‌ی فعلی: **2.1.2** (به [CHANGELOG.md](CHANGELOG.md) نگاه کنید — `Cargo.toml`
-روی `0.1.0` می‌ماند؛ نسخه‌ی انتشار در تگ‌های گیت و چنج‌لاگ است).
+نسخه [**2.14.0**](https://github.com/mmahdi-sz/rostam/releases/tag/2.14.0) · [CHANGELOG](CHANGELOG.md) · [GPL-3.0-only](LICENSE)
 
 ---
 
-## 🚀 شروع سریع (نصب‌کننده‌ی یک‌مرحله‌ای)
+## 🚀 نصب سبک از پوشهٔ مخزن
+
+```bash
+sudo bash install.sh --skip-models --skip-bot-api --skip-firefox
+```
+
+در این حالت مدل‌ها و موتور جداسازی صدا دانلود نمی‌شوند. سرویس مدیریت CPU،
+FFmpeg و کتابخانهٔ ضروری Vosk نصب می‌شوند. برای رونویسی و ترجمهٔ محلی،
+جداسازی صدا و مدل‌های پردازش تصویر، نصب کامل را اجرا کنید.
+از سرور تازه استفاده کنید. نصب‌کننده سرویس‌های سیستم را تنظیم می‌کند و رمز
+مدیر PostgreSQL را به `postgres` تغییر می‌دهد.
+
+### نصب کامل
 
 `install.sh` یک سرور خام Debian/Ubuntu یا Arch را از صفر تا صد راه می‌اندازد:
 پکیج‌های سیستمی، Rust، deno، yt-dlp، حدود ۸ گیگابایت مدل، PostgreSQL + Redis،
 بیلد release، همه‌ی سرویس‌های کنار و یونیت systemd به نام `rostam.service`.
 
 ```bash
-sudo bash <(curl -Ls https://raw.githubusercontent.com/mmahdi-sz/rostam/master/install.sh)
-
-# یا از یک چک‌اوت:
 sudo bash install.sh --dir /opt/rostam --branch master
 ```
 
-آپشن‌ها: `--dir`، `--branch`، `--skip-bot-api`، `--skip-firefox`، `--fresh`.
+آپشن‌ها: `--dir`، `--branch`، `--skip-models`، `--skip-bot-api`، `--skip-firefox`، `--fresh`.
 متغیرهای محیطی: `ROSTAM_REPO`، `ROSTAM_BRANCH`، `ROSTAM_ASSET_CACHE` (دایرکتوری
 مدل‌های از قبل دانلود‌شده که بر اساس نام فایل پیدا می‌شوند — برای نصب مجدد یا
 نصب آفلاین بدون دانلود دوباره‌ی ۸ گیگابایت).
-
-ایمیج داکر وجود ندارد: کریت `files/runtime/libvosk.so` را با rpath در `build.rs`
-لینک می‌کند، `migrations/` را در زمان کامپایل embed می‌کند و هفت پروسه‌ی
-کنار/فرزند را می‌راند — کانتینر فقط کار اضافه می‌کند بدون این‌که چیزی کم کند.
 
 ---
 

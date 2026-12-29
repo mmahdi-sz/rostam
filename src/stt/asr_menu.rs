@@ -90,7 +90,10 @@ pub fn set_user_denoise_choice(user_id: i64, choice: DenoiseChoice) {
     USER_DENOISE_PREFS.insert(user_id, choice);
 }
 
-fn toggle_btn(choice: DenoiseChoice, selected: DenoiseChoice) -> frankenstein::types::InlineKeyboardButton {
+fn toggle_btn(
+    choice: DenoiseChoice,
+    selected: DenoiseChoice,
+) -> frankenstein::types::InlineKeyboardButton {
     let label = choice.label();
     let cb = format!("{CB_ASR_DN_PREFIX}{}", choice.as_key());
     if choice == selected {

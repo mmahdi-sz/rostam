@@ -268,9 +268,9 @@ pub fn pardis_studio_url() -> String {
         .to_string()
 }
 
-/// Model ID used on Pardis Studio for ASR. Default: `shenava`.
+/// Model ID used on Pardis Studio for ASR. Default: `shenava-rizeh-q8`.
 pub fn pardis_studio_model() -> String {
-    config_value("PARDIS_STUDIO_MODEL").unwrap_or_else(|| "shenava".to_string())
+    config_value("PARDIS_STUDIO_MODEL").unwrap_or_else(|| "shenava-rizeh-q8".to_string())
 }
 
 /// Request timeout in seconds for Pardis Studio transcription calls. Default: 300s.

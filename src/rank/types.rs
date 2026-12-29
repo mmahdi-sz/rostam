@@ -370,6 +370,15 @@ impl Rank {
             Self::Esfandyar | Self::Rostam => None,
         }
     }
+
+    /// Temporary CDN direct link lifetime in seconds (`None` = rank below Esfandyar).
+    pub fn cdn_link_ttl_secs(&self) -> Option<u64> {
+        match self {
+            Self::Esfandyar => Some(6 * 3600),
+            Self::Rostam => Some(24 * 3600),
+            Self::Dalavar | Self::Sepahbod | Self::Sohrab => None,
+        }
+    }
 }
 
 /// Integer division rounded up. Shared between gift code and referral modules for weighted remaining day calculation.
@@ -464,5 +473,14 @@ mod tests {
         assert_eq!(ceil_div(9, 3), 3);
         assert_eq!(ceil_div(0, 5), 0);
         assert_eq!(ceil_div(5, 0), 0);
+    }
+
+    #[test]
+    fn test_cdn_link_ttl_secs() {
+        assert_eq!(Rank::Dalavar.cdn_link_ttl_secs(), None);
+        assert_eq!(Rank::Sepahbod.cdn_link_ttl_secs(), None);
+        assert_eq!(Rank::Sohrab.cdn_link_ttl_secs(), None);
+        assert_eq!(Rank::Esfandyar.cdn_link_ttl_secs(), Some(6 * 3600));
+        assert_eq!(Rank::Rostam.cdn_link_ttl_secs(), Some(24 * 3600));
     }
 }

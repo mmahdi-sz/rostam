@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)  
 Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+## [2.14.0] - 2026-12-29
+
+### Added
+- Generate temporary CDN download links for Telegram uploads with rank limits, expiry cleanup and TestAPI coverage.
+- Install without local ML models or the vocal separation engine using `--skip-models`. The CPU broker remains available.
+- Publish Rostam under GPL-3.0-only and link the license and release from all three READMEs.
+
+### Changed
+- Use `shenava-rizeh-q8` as the default Pardis Studio transcription model.
+- Align the Cargo package version with the release tag.
+
+### Fixed
+- Decode Telegram chat backgrounds and process valid updates when another update in the batch fails to decode.
+- Track CPU leases by user in the CI broker so concurrent subtitle translation tests exercise the busy path.
+- Update `url`, `form_urlencoded`, `serde_json` and `pin-project-lite` in the lockfile to pass the strict dependency audit.
+
 ## [2.13.1] - 2026-12-12
 
 ### Fixed

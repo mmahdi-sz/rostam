@@ -1,5 +1,29 @@
 //! Shared formatting utilities for bytes, durations, and timestamps.
 
+/// Formats byte traffic using localized `youtube.unit_gb` / `youtube.unit_mb` and Persian digits.
+pub fn fmt_traffic(bytes: u64) -> String {
+    const GB: f64 = (1u64 << 30) as f64;
+    const MB: f64 = (1u64 << 20) as f64;
+    let b = bytes as f64;
+    let (num, unit) = if b >= GB {
+        let g = b / GB;
+        if (g.round() - g).abs() < 0.05 {
+            (
+                format!("{:.0}", g.round()),
+                crate::i18n::t("youtube.unit_gb"),
+            )
+        } else {
+            (format!("{g:.1}"), crate::i18n::t("youtube.unit_gb"))
+        }
+    } else {
+        (
+            format!("{:.0}", (b / MB).round()),
+            crate::i18n::t("youtube.unit_mb"),
+        )
+    };
+    format!("{} {}", crate::i18n::to_fa_digits(&num), unit)
+}
+
 /// Formats a byte size into human-readable representation (e.g. 1.25 MB, 500 KB).
 pub fn fmt_bytes(bytes: u64) -> String {
     const KB: f64 = 1024.0;

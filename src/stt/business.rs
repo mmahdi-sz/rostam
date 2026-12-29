@@ -211,7 +211,12 @@ pub async fn handle_business_message(
         let Some(media) = extract_message_audio(replied) else {
             return Ok(());
         };
-        (media, replied.message_id, "owner_reply", Some(msg.message_id))
+        (
+            media,
+            replied.message_id,
+            "owner_reply",
+            Some(msg.message_id),
+        )
     };
 
     if let Some(u) = sender {
@@ -266,7 +271,8 @@ pub async fn handle_business_message(
         }
     }
 
-    let Some((cancel_flag, job_guard)) = ACTIVE_BUSINESS_ASR_JOBS.try_register(conn_info.owner_user_id)
+    let Some((cancel_flag, job_guard)) =
+        ACTIVE_BUSINESS_ASR_JOBS.try_register(conn_info.owner_user_id)
     else {
         log_ev!("business_asr", trace_id, "busy_guard", "owner" => conn_info.owner_user_id, "=>" => "blocked");
         return Ok(());
@@ -333,7 +339,9 @@ pub async fn handle_business_message(
         }
     };
 
-    let lang = LANG.try_with(|l| l.clone()).unwrap_or_else(|_| "fa".to_string());
+    let lang = LANG
+        .try_with(|l| l.clone())
+        .unwrap_or_else(|_| "fa".to_string());
 
     crate::app::spawn_user_task(async move {
         let _guard = job_guard;
@@ -388,7 +396,10 @@ fn format_free_time(secs: i64) -> String {
     } else if hours > 0 {
         tf("rank.duration_hours", &[("hours", &hours.to_string())])
     } else {
-        tf("rank.duration_minutes", &[("mins", &mins.max(1).to_string())])
+        tf(
+            "rank.duration_minutes",
+            &[("mins", &mins.max(1).to_string())],
+        )
     }
 }
 
@@ -541,8 +552,7 @@ where
 /// Send a Telegram Bot API 10.3 `sendRichMessage` directly via the shared HTTP client.
 async fn send_rich_message_dm(chat_id: i64, blocks: Vec<serde_json::Value>) -> anyhow::Result<()> {
     let token = config::bot_token()?;
-    let base = config::bot_api_base_url()
-        .unwrap_or_else(|| "https://api.telegram.org".to_string());
+    let base = config::bot_api_base_url().unwrap_or_else(|| "https://api.telegram.org".to_string());
     let url = format!("{}/bot{token}/sendRichMessage", base.trim_end_matches('/'));
     let payload = serde_json::json!({
         "chat_id": chat_id,
@@ -712,13 +722,27 @@ async fn run_business_asr_pipeline(
             log_ev!("business_asr", trace_id, "temp_dir_fail", "err" => e.to_string());
             crate::stats::record_error_global("business_asr", format!("temp dir failed: {e}"))
                 .await;
-            edit_business_md(&api, &conn_id, chat_id, status_msg_id, &t("guest_asr.failed")).await;
+            edit_business_md(
+                &api,
+                &conn_id,
+                chat_id,
+                status_msg_id,
+                &t("guest_asr.failed"),
+            )
+            .await;
             return;
         }
     };
     let input_path = dir_guard.path().join(format!("input.{}", media.file_ext));
     let Some(input_str) = input_path.to_str() else {
-        edit_business_md(&api, &conn_id, chat_id, status_msg_id, &t("guest_asr.failed")).await;
+        edit_business_md(
+            &api,
+            &conn_id,
+            chat_id,
+            status_msg_id,
+            &t("guest_asr.failed"),
+        )
+        .await;
         return;
     };
 
@@ -801,8 +825,14 @@ async fn run_business_asr_pipeline(
                     format!("quota db checkout: {e}"),
                 )
                 .await;
-                edit_business_md(&api, &conn_id, chat_id, status_msg_id, &t("guest_asr.failed"))
-                    .await;
+                edit_business_md(
+                    &api,
+                    &conn_id,
+                    chat_id,
+                    status_msg_id,
+                    &t("guest_asr.failed"),
+                )
+                .await;
                 return;
             }
         };
@@ -844,8 +874,14 @@ async fn run_business_asr_pipeline(
                     format!("quota reserve failed: {e}"),
                 )
                 .await;
-                edit_business_md(&api, &conn_id, chat_id, status_msg_id, &t("guest_asr.failed"))
-                    .await;
+                edit_business_md(
+                    &api,
+                    &conn_id,
+                    chat_id,
+                    status_msg_id,
+                    &t("guest_asr.failed"),
+                )
+                .await;
                 return;
             }
         }
@@ -877,7 +913,9 @@ async fn run_business_asr_pipeline(
     let ticker_cancel = cancel_flag.clone();
     let ticker_api = api.clone();
     let ticker_conn = conn_id.clone();
-    let ticker_lang = LANG.try_with(|l| l.clone()).unwrap_or_else(|_| "fa".to_string());
+    let ticker_lang = LANG
+        .try_with(|l| l.clone())
+        .unwrap_or_else(|_| "fa".to_string());
     let dur_str = pardis::format_ts(duration_secs as f64);
 
     let ticker_handle = crate::app::spawn_user_task(async move {
@@ -941,7 +979,14 @@ async fn run_business_asr_pipeline(
     let Some(result) = outcome else {
         log_ev!("business_asr", trace_id, "cancelled", "=>" => "ok");
         refund_quota!("cancelled");
-        edit_business_md(&api, &conn_id, chat_id, status_msg_id, &t("guest_asr.cancelled")).await;
+        edit_business_md(
+            &api,
+            &conn_id,
+            chat_id,
+            status_msg_id,
+            &t("guest_asr.cancelled"),
+        )
+        .await;
         return;
     };
 
@@ -959,7 +1004,14 @@ async fn run_business_asr_pipeline(
             )
             .await;
             crate::stats::record_error_global("business_asr", format!("pardis failed: {e}")).await;
-            edit_business_md(&api, &conn_id, chat_id, status_msg_id, &t("guest_asr.failed")).await;
+            edit_business_md(
+                &api,
+                &conn_id,
+                chat_id,
+                status_msg_id,
+                &t("guest_asr.failed"),
+            )
+            .await;
             return;
         }
     };
@@ -1130,8 +1182,14 @@ mod tests {
         assert!(is_business_reply_trigger(Some("."), "Rostam_robot"));
         assert!(is_business_reply_trigger(Some(" /asr "), "Rostam_robot"));
         assert!(is_business_reply_trigger(Some("متن"), "Rostam_robot"));
-        assert!(is_business_reply_trigger(Some("@rostam_robot"), "Rostam_robot"));
-        assert!(!is_business_reply_trigger(Some("سلام چطوری"), "Rostam_robot"));
+        assert!(is_business_reply_trigger(
+            Some("@rostam_robot"),
+            "Rostam_robot"
+        ));
+        assert!(!is_business_reply_trigger(
+            Some("سلام چطوری"),
+            "Rostam_robot"
+        ));
         assert!(!is_business_reply_trigger(None, "Rostam_robot"));
     }
 
@@ -1167,21 +1225,17 @@ mod tests {
 
         // ~65,000 chars should split cleanly across multiple Rich Messages, each <= 30,000 chars.
         let body_65k = line.repeat(1000);
-        let multi = build_rich_transcript_pages(
-            "🎙 متن کامل صوت",
-            |p, t| format!("بخش {p}/{t}"),
-            &body_65k,
-        );
+        let multi =
+            build_rich_transcript_pages("🎙 متن کامل صوت", |p, t| format!("بخش {p}/{t}"), &body_65k);
         assert!(multi.len() >= 3);
         for (i, page) in multi.iter().enumerate() {
             assert_eq!(page[0]["type"], "heading");
             assert_eq!(page[0]["size"], 2);
-            assert!(
-                page[0]["text"]
-                    .as_str()
-                    .unwrap()
-                    .contains(&format!("بخش {}/{}", i + 1, multi.len()))
-            );
+            assert!(page[0]["text"].as_str().unwrap().contains(&format!(
+                "بخش {}/{}",
+                i + 1,
+                multi.len()
+            )));
             let chars: usize = page
                 .iter()
                 .filter_map(|b| b["text"].as_str())

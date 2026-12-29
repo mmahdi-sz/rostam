@@ -189,7 +189,10 @@ fn format_free_time(secs: i64) -> String {
     } else if hours > 0 {
         tf("rank.duration_hours", &[("hours", &hours.to_string())])
     } else {
-        tf("rank.duration_minutes", &[("mins", &mins.max(1).to_string())])
+        tf(
+            "rank.duration_minutes",
+            &[("mins", &mins.max(1).to_string())],
+        )
     }
 }
 
@@ -243,14 +246,7 @@ pub async fn handle_guest_message(
 
     let Some((cancel_flag, job_guard)) = ACTIVE_GUEST_ASR_JOBS.try_register(user_id) else {
         log_ev!("guest_asr", trace_id, "busy_guard", "user_id" => user_id, "outcome" => "blocked");
-        let _ = answer_guest_md(
-            &api,
-            &guest_query_id,
-            "ASR",
-            &t("active_job_running"),
-            None,
-        )
-        .await;
+        let _ = answer_guest_md(&api, &guest_query_id, "ASR", &t("active_job_running"), None).await;
         return Ok(());
     };
 
@@ -274,7 +270,9 @@ pub async fn handle_guest_message(
         }
     };
 
-    let lang = LANG.try_with(|l| l.clone()).unwrap_or_else(|_| "fa".to_string());
+    let lang = LANG
+        .try_with(|l| l.clone())
+        .unwrap_or_else(|_| "fa".to_string());
 
     crate::app::spawn_user_task(async move {
         let _guard = job_guard;
@@ -433,9 +431,14 @@ async fn run_guest_asr_pipeline(
             }
             Ok(None) => {
                 let used = if let Ok(client) = db.get().await {
-                    get_usage(&client, user_id, QuotaKind::GuestAsrFree, GUEST_QUOTA_WINDOW_SECS)
-                        .await
-                        .unwrap_or(free_limit)
+                    get_usage(
+                        &client,
+                        user_id,
+                        QuotaKind::GuestAsrFree,
+                        GUEST_QUOTA_WINDOW_SECS,
+                    )
+                    .await
+                    .unwrap_or(free_limit)
                 } else {
                     free_limit
                 };
@@ -453,8 +456,11 @@ async fn run_guest_asr_pipeline(
             }
             Err(e) => {
                 log_ev!("guest_asr", trace_id, "quota_reserve_fail", "err" => e.to_string());
-                crate::stats::record_error_global("guest_asr", format!("quota reserve failed: {e}"))
-                    .await;
+                crate::stats::record_error_global(
+                    "guest_asr",
+                    format!("quota reserve failed: {e}"),
+                )
+                .await;
                 edit_guest_md(&api, &inline_message_id, &t("guest_asr.failed"), None).await;
                 return;
             }
@@ -492,7 +498,9 @@ async fn run_guest_asr_pipeline(
     let ticker_cancel = cancel_flag.clone();
     let ticker_api = api.clone();
     let ticker_inline_id = inline_message_id.clone();
-    let ticker_lang = LANG.try_with(|l| l.clone()).unwrap_or_else(|_| "fa".to_string());
+    let ticker_lang = LANG
+        .try_with(|l| l.clone())
+        .unwrap_or_else(|_| "fa".to_string());
     let dur_str = pardis::format_ts(duration_secs as f64);
 
     let ticker_handle = crate::app::spawn_user_task(async move {
@@ -616,7 +624,10 @@ mod tests {
     #[test]
     fn test_is_empty_guest_mention() {
         assert!(is_empty_guest_mention(Some("@rostam_bot"), "rostam_bot"));
-        assert!(is_empty_guest_mention(Some("  @Rostam_Bot  "), "rostam_bot"));
+        assert!(is_empty_guest_mention(
+            Some("  @Rostam_Bot  "),
+            "rostam_bot"
+        ));
         assert!(is_empty_guest_mention(None, "rostam_bot"));
         assert!(is_empty_guest_mention(Some("   "), "rostam_bot"));
         assert!(!is_empty_guest_mention(

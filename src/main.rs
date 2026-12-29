@@ -41,6 +41,7 @@ mod log;
 mod admin;
 mod app;
 mod bot;
+mod cdn;
 pub mod common;
 mod config;
 mod cookie_pool;

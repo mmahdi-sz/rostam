@@ -373,7 +373,10 @@ pub async fn test_guest_asr(Json(req): Json<GuestAsrReq>) -> Json<GuestAsrResp> 
         .is_bot(false)
         .first_name("GuestTester")
         .build();
-    let chat = Chat::builder().id(-100123456).type_field(ChatType::Supergroup).build();
+    let chat = Chat::builder()
+        .id(-100123456)
+        .type_field(ChatType::Supergroup)
+        .build();
 
     let reply_opt = if has_voice {
         let voice = Voice::builder()
@@ -587,7 +590,9 @@ pub struct AsrMenuResp {
 
 pub async fn test_asr_menu(Json(req): Json<AsrMenuReq>) -> Json<AsrMenuResp> {
     use frankenstein::client_reqwest::Bot;
-    use frankenstein::types::{CallbackQuery, Chat, ChatType, MaybeInaccessibleMessage, Message, User};
+    use frankenstein::types::{
+        CallbackQuery, Chat, ChatType, MaybeInaccessibleMessage, Message, User,
+    };
 
     let port = std::env::var("TESTAPI_PORT").unwrap_or_else(|_| "14379".to_string());
     let api = Bot::new_url(format!("http://127.0.0.1:{port}/bot"));

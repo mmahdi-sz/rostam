@@ -32,25 +32,36 @@ jobs:
           unzip -qo /tmp/vosk.zip -d /tmp/vosk
           cp $(find /tmp/vosk -name libvosk.so | head -1) files/runtime/libvosk.so
           rm -rf /tmp/vosk /tmp/vosk.zip
+      - name: Check installer and release metadata
+        run: |
+          bash -n install.sh
+          bash -n separation-service/setup.sh
+          bash install.sh --skip-models --help | grep -F -- '--skip-models'
+          version=$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[0].version')
+          grep -F "## [$version] - " CHANGELOG.md
+          for readme in README.md README_fa.md README_ru.md; do
+            grep -F "/releases/tag/$version)" "$readme"
+            grep -F '[GPL-3.0-only](LICENSE)' "$readme"
+          done
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Clippy
         run: |
-          cargo clippy --all-targets -- -D warnings 2>&1 | tee /tmp/clippy.log || {
+          cargo clippy --locked --all-targets -- -D warnings 2>&1 | tee /tmp/clippy.log || {
             grep -E "^(error|warning):" /tmp/clippy.log | head -n 30 | while IFS= read -r line; do
               echo "::error::$line"
             done
             exit 1
           }
       - name: Build
-        run: cargo build --verbose
+        run: cargo build --locked --verbose
       - name: Install media test dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
       - name: Unit tests
         run: |
-          cargo test --verbose 2>&1 | tee /tmp/test.log || {
+          cargo test --locked --verbose 2>&1 | tee /tmp/test.log || {
             grep -E "(FAILED|panicked at)" /tmp/test.log | head -n 30 | while IFS= read -r line; do
               echo "::error::$line"
             done
@@ -143,7 +154,7 @@ jobs:
           BOT_API_BASE_URL="http://127.0.0.1:14379/bot"
           EOF
       - name: Build with testapi feature
-        run: cargo build --features testapi
+        run: cargo build --locked --features testapi
       - name: Run testapi suite
         run: |
           bash scripts/run_testapi_suite.sh 2>&1 | tee /tmp/testapi_suite.log || {

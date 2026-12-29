@@ -377,15 +377,21 @@ mod tests {
     #[test]
     fn test_classified_denoise_error_and_dfn3_params() {
         assert_eq!(
-            extract_classified_denoise_error(r#"{"error":{"code":"denoise_failed","message":"boom"}}"#),
+            extract_classified_denoise_error(
+                r#"{"error":{"code":"denoise_failed","message":"boom"}}"#
+            ),
             Some("denoise_failed".to_string())
         );
         assert_eq!(
-            extract_classified_denoise_error(r#"{"error":{"code":"denoise_unavailable","message":"missing"}}"#),
+            extract_classified_denoise_error(
+                r#"{"error":{"code":"denoise_unavailable","message":"missing"}}"#
+            ),
             Some("denoise_unavailable".to_string())
         );
         assert_eq!(
-            extract_classified_denoise_error(r#"{"error":{"code":"transcription_failed","message":"asr"}}"#),
+            extract_classified_denoise_error(
+                r#"{"error":{"code":"transcription_failed","message":"asr"}}"#
+            ),
             None
         );
         assert_eq!(dfn3_default_denoise_params("dfn3"), Some(("12", "0")));

@@ -60,6 +60,7 @@ const F_FILES: &[Feat] = &[
     feat("studio_extract", "admin.stats.names.studio_extract", false),
     feat("studio_burn", "admin.stats.names.studio_burn", false),
     feat("pkgconvert", "admin.stats.names.pkgconvert", false),
+    feat("cdn", "admin.stats.names.cdn", false),
 ];
 
 const F_MONEY: &[Feat] = &[

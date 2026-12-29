@@ -10,6 +10,7 @@ BOTAPI_PORT=8081
 FRESH=0
 SKIP_BOTAPI=0
 SKIP_FIREFOX=0
+SKIP_MODELS=0
 
 if [ -t 1 ]; then C_B=$'\033[1m'; C_G=$'\033[32m'; C_Y=$'\033[33m'; C_R=$'\033[31m'; C_0=$'\033[0m'
 else C_B=; C_G=; C_Y=; C_R=; C_0=; fi
@@ -24,7 +25,7 @@ usage() {
 One-shot installer for the rostam Telegram bot (Rust + Python sidecars).
 
 Bootstraps EVERYTHING on a bare Debian/Ubuntu or Arch server: clones the repo,
-installs system packages + Rust + deno + yt-dlp, downloads ~4.2 GB of models,
+installs system packages + Rust + deno + yt-dlp, downloads optional ML models,
 sets up PostgreSQL + Redis, builds the bot, and installs every sidecar
 (separation :6589, surge :1700, local Telegram Bot API :8081) as
 systemd services.
@@ -37,6 +38,7 @@ Options:
   --dir <path>      install location (default /opt/rostam)
   --branch <name>   git branch to clone (default master)
   --skip-bot-api    do not build/install the local Telegram Bot API server
+  --skip-models     skip ML assets and audio-separator, keep the CPU broker
   --skip-firefox    do not install Firefox (cookie-pool refresher)
   --fresh           re-clone / rebuild from scratch
   -h, --help        show this help
@@ -48,6 +50,7 @@ while [ $# -gt 0 ]; do
     --dir)         INSTALL_DIR="$2"; shift 2 ;;
     --branch)      BRANCH="$2"; shift 2 ;;
     --skip-bot-api) SKIP_BOTAPI=1; shift ;;
+    --skip-models) SKIP_MODELS=1; shift ;;
     --skip-firefox) SKIP_FIREFOX=1; shift ;;
     --fresh)       FRESH=1; shift ;;
     -h|--help)     usage; exit 0 ;;
@@ -60,6 +63,7 @@ if [ "$(id -u)" -ne 0 ]; then
   exec sudo -E bash "$0" \
     --dir "$INSTALL_DIR" --branch "$BRANCH" \
     $([ "$SKIP_BOTAPI" = 1 ] && echo --skip-bot-api) \
+    $([ "$SKIP_MODELS" = 1 ] && echo --skip-models) \
     $([ "$SKIP_FIREFOX" = 1 ] && echo --skip-firefox) \
     $([ "$FRESH" = 1 ] && echo --fresh)
 fi
@@ -173,7 +177,7 @@ fi
 cd "$INSTALL_DIR"
 ok "repo at $(git rev-parse --short HEAD)"
 
-say "provisioning model assets (this downloads several GB)…"
+say "provisioning runtime assets…"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"; die "failed at line $LINENO (exit $?)"' ERR
 
@@ -186,6 +190,19 @@ if [ ! -f files/runtime/libvosk.so ]; then
   ok "libvosk.so"
 else ok "libvosk.so present — skipping"; fi
 
+if [ ! -x files/bin/ffmpeg ]; then
+  say "downloading BtbN FFmpeg static build (latest SVT-AV1 v4+)..."
+  mkdir -p files/bin
+  fetch "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz" "$TMP/ffmpeg.tar.xz"
+  tar -xJ --wildcards --strip-components=2 -C files/bin -f "$TMP/ffmpeg.tar.xz" "*/bin/ffmpeg" "*/bin/ffprobe"
+  chmod +x files/bin/ffmpeg files/bin/ffprobe
+  ok "BtbN FFmpeg binary (SVT-AV1 v4+)"
+else ok "BtbN FFmpeg binary present — skipping"; fi
+
+if [ "$SKIP_MODELS" = 1 ]; then
+  warn "Skipping ML models. Model-dependent tools will be unavailable on a fresh install."
+else
+say "provisioning model assets (this downloads several GB)…"
 mkdir -p files/models/vosk
 for m in vosk-model-fa-0.42 vosk-model-small-fa-0.42 vosk-model-en-us-0.22-lgraph vosk-model-small-en-us-0.15; do
   if [ -d "files/models/vosk/$m" ]; then ok "vosk/$m present — skipping"; continue; fi
@@ -208,15 +225,6 @@ if [ ! -x files/runtime/deep-filter ]; then
     chmod +x files/runtime/deep-filter; ok "deep-filter binary"
   else warn "deep-filter binary unavailable — STT denoise will degrade"; fi
 else ok "deep-filter binary present — skipping"; fi
-
-if [ ! -x files/bin/ffmpeg ]; then
-  say "downloading BtbN FFmpeg static build (latest SVT-AV1 v4+)..."
-  mkdir -p files/bin
-  fetch "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz" "$TMP/ffmpeg.tar.xz"
-  tar -xJ --wildcards --strip-components=2 -C files/bin -f "$TMP/ffmpeg.tar.xz" "*/bin/ffmpeg" "*/bin/ffprobe"
-  chmod +x files/bin/ffmpeg files/bin/ffprobe
-  ok "BtbN FFmpeg binary (SVT-AV1 v4+)"
-else ok "BtbN FFmpeg binary present — skipping"; fi
 
 if [ ! -x files/realesrgan/realesrgan-ncnn-vulkan ]; then
   say "downloading Real-ESRGAN…"
@@ -288,6 +296,8 @@ else
   warn "  then restart rostam."
 fi
 
+fi
+
 rm -rf "$TMP"
 trap 'die "failed at line $LINENO (exit $?)"' ERR
 ok "assets ready"
@@ -343,7 +353,7 @@ ok "bot built"
 
 
 say "installing separation-service (:6589)…"
-bash "$INSTALL_DIR/separation-service/setup.sh" || warn "separation-service install failed (:6589 degrades)"
+SKIP_MODELS="$SKIP_MODELS" bash "$INSTALL_DIR/separation-service/setup.sh" || warn "separation-service install failed (:6589 degrades)"
 
 botapi_install() {
   if command -v telegram-bot-api >/dev/null 2>&1; then

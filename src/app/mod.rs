@@ -208,6 +208,16 @@ pub async fn run() -> anyhow::Result<()> {
             _ = shutdown_rx.changed() => continue,
             result = state.api.get_updates(&params) => match result {
                 Ok(response) => response.result,
+                Err(frankenstein::Error::JsonDecode { input, .. }) => {
+                    if let Some(recovered) = recover_updates_from_decode_error(&input, &mut params.offset) {
+                        crate::log_ev!("polling", 0, "decode_fallback", "recovered" => recovered.len());
+                        recovered
+                    } else {
+                        crate::log_ev!("polling", 0, "decode_failed", "retry_secs" => 2);
+                        tokio::time::sleep(Duration::from_secs(2)).await;
+                        continue;
+                    }
+                }
                 Err(error) => {
                     let wait = match &error {
                         frankenstein::Error::Api(e) if e.error_code == 429 => {
@@ -250,7 +260,12 @@ pub async fn run() -> anyhow::Result<()> {
         }
 
         for update in updates {
-            params.offset = Some(update.update_id as i64 + 1);
+            let next_offset = update.update_id as i64 + 1;
+            params.offset = Some(
+                params
+                    .offset
+                    .map_or(next_offset, |cur| cur.max(next_offset)),
+            );
             let _guard = TaskGuard::new();
             if let Err(e) = dispatch::handle_update(&mut state, update.content).await {
                 let err_str = e.to_string();
@@ -265,6 +280,34 @@ pub async fn run() -> anyhow::Result<()> {
         }
     }
     Ok(())
+}
+
+/// When `getUpdates` fails batch deserialization (e.g., Telegram adds a new field or enum variant),
+/// parse each update individually so valid updates still execute and only poison-pill updates are
+/// skipped with `offset` advanced past them.
+fn recover_updates_from_decode_error(
+    input: &str,
+    offset: &mut Option<i64>,
+) -> Option<Vec<frankenstein::updates::Update>> {
+    let root: serde_json::Value = serde_json::from_str(input).ok()?;
+    let items = root.get("result")?.as_array()?;
+    let mut recovered = Vec::with_capacity(items.len());
+    for item in items {
+        let item_id = item.get("update_id").and_then(serde_json::Value::as_i64);
+        match serde_json::from_value::<frankenstein::updates::Update>(item.clone()) {
+            Ok(update) => recovered.push(update),
+            Err(_) => {
+                if let Some(id) = item_id {
+                    let next = id.saturating_add(1);
+                    *offset = Some((*offset).map_or(next, |cur| cur.max(next)));
+                    crate::log_ev!("polling", 0, "skip_invalid_update", "id" => crate::log::trunc_id(id));
+                } else {
+                    crate::log_ev!("polling", 0, "skip_missing_update_id");
+                }
+            }
+        }
+    }
+    Some(recovered)
 }
 
 #[cfg(test)]
@@ -332,5 +375,52 @@ mod tests {
             before,
             "guard was never released"
         );
+    }
+
+    #[test]
+    fn deserializes_business_message_with_chat_background_set() {
+        let raw = r#"{
+            "update_id": 985203249,
+            "business_message": {
+                "business_connection_id": "test-business-connection",
+                "message_id": 13626,
+                "from": {"id": 111111, "is_bot": false, "first_name": "Test"},
+                "chat": {"id": 222222, "first_name": "Example", "type": "private"},
+                "date": 1797278173,
+                "chat_background_set": {
+                    "type": {
+                        "type": "wallpaper",
+                        "document": {
+                            "mime_type": "image/jpeg",
+                            "file_id": "test-file-id",
+                            "file_unique_id": "test-unique-id",
+                            "file_size": 92149
+                        },
+                        "dark_theme_dimming": 20
+                    }
+                }
+            }
+        }"#;
+        let update: frankenstein::updates::Update =
+            serde_json::from_str(raw).expect("chat_background_set must deserialize");
+        assert_eq!(update.update_id, 985203249);
+    }
+
+    #[test]
+    fn recover_updates_skips_poison_pill_and_advances_offset() {
+        let raw = r#"{
+            "ok": true,
+            "result": [
+                {"update_id": 100, "message": {"message_id": 1, "chat": {"id": 1, "type": "private"}, "date": 1, "chat_background_set": {"type": {"type": "future_unknown_variant"}}}},
+                {"update_id": 101, "message": {"message_id": 2, "chat": {"id": 1, "type": "private"}, "date": 2, "text": "ok"}},
+                {"update_id": 102, "message": {"message_id": 3, "chat": {"id": 1, "type": "private"}, "date": 3, "chat_background_set": {"type": {"type": "another_unknown"}}}}
+            ]
+        }"#;
+        let mut offset = Some(100);
+        let recovered =
+            recover_updates_from_decode_error(raw, &mut offset).expect("should parse result array");
+        assert_eq!(recovered.len(), 1);
+        assert_eq!(recovered[0].update_id, 101);
+        assert_eq!(offset, Some(103));
     }
 }

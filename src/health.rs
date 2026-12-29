@@ -1,8 +1,8 @@
 //! Minimal HTTP server for health checks (/health) and Prometheus metrics (/metrics).
 
+use prometheus::Encoder;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use prometheus::Encoder;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 

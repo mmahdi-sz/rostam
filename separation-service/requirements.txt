@@ -1,6 +1,2 @@
-fastapi
-uvicorn
+-r requirements-broker.txt
 audio-separator[cpu]
-python-multipart
-redis
-edge-tts
